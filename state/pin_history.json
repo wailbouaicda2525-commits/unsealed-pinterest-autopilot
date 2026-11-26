@@ -1,1 +1,12 @@
-{"run_count": 0, "history": []}
+{
+  "run_count": 1,
+  "history": [
+    {
+      "ts": "20261126_165136",
+      "slug": "btc_01",
+      "style": "studio_book1_cia_desk",
+      "target": "book1",
+      "file": "pin_20261126_165136_btc_01.jpg"
+    }
+  ]
+}
