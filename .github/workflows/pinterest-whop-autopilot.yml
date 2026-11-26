@@ -1,0 +1,80 @@
+name: Unsealed Archives Press — Pinterest to Whop Book Factory (6 Studio Pins/Day)
+
+on:
+  schedule:
+    - cron: '41 2,11,14,17,20,23 * * *'
+  workflow_dispatch:
+    inputs:
+      style:
+        description: 'Pin Style (leave blank for auto 6-style rotation)'
+        required: false
+        default: ''
+        type: choice
+        options:
+          - ''
+          - studio_book1_cia_desk
+          - viral_a24_magazine
+          - studio_bundle_marble
+          - studio_book2_library
+          - dark_academia_flatlay_quote
+          - studio_ipad_inside_proof
+      book:
+        description: 'Target Whop Offer (leave blank for auto rotation)'
+        required: false
+        default: ''
+        type: choice
+        options:
+          - ''
+          - book1
+          - book2
+          - bundle
+      dry_run:
+        description: 'Test generate only (skip Make webhook)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish-pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install lightweight dependencies
+        run: pip install -q -r requirements.txt
+
+      - name: 1. Generate Luxury 1000x1500 Studio Pinterest Pin
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: |
+          python pinterest_factory.py --phase generate \
+            --style "${{ github.event.inputs.style }}" \
+            --book "${{ github.event.inputs.book }}"
+
+      - name: 2. Commit Pin to Public GitHub CDN (0 MB Make transfer!)
+        run: |
+          git config user.name "Unsealed Archives Bot"
+          git config user.email "bot@unsealedarchives.local"
+          git add published/ state/
+          git diff --staged --quiet || git commit -m "📌 Auto-generated Pinterest Whop Studio Pin [skip ci]"
+          git push
+
+      - name: 3. Dispatch to Make #2 Router (Branch 3 -> Pinterest Create a Pin)
+        env:
+          MAKE_DW_WEBHOOK_URL: ${{ secrets.MAKE_DW_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          EXTRA=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            EXTRA="--dry-run"
+          fi
+          python pinterest_factory.py --phase dispatch $EXTRA
