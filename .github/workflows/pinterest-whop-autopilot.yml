@@ -1,8 +1,8 @@
 name: Unsealed Archives Press — Pinterest to Whop Book Factory (6 Studio Pins/Day)
 
 on:
-  schedule:
-    - cron: '41 2,11,14,17,20,23 * * *'
+  # schedule: disabled (triggered on-time via cron-job.org workflow_dispatch)
+    # - cron: '41 2,11,14,17,20,23 * * *'
   workflow_dispatch:
     inputs:
       style:
