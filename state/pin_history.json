@@ -1,5 +1,5 @@
 {
-  "run_count": 6,
+  "run_count": 7,
   "history": [
     {
       "ts": "20261126_165136",
@@ -42,6 +42,13 @@
       "style": "studio_ipad_inside_proof",
       "target": "book2",
       "file": "pin_20261127_234127_hu_03.jpg"
+    },
+    {
+      "ts": "20261128_000511",
+      "slug": "hu_09",
+      "style": "satellite_recon_dossier",
+      "target": "book2",
+      "file": "pin_20261128_000511_hu_09.jpg"
     }
   ]
 }
