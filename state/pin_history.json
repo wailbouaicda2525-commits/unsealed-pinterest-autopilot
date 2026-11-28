@@ -1,5 +1,5 @@
 {
-  "run_count": 15,
+  "run_count": 16,
   "history": [
     {
       "ts": "20261126_165136",
@@ -105,6 +105,13 @@
       "style": "dark_academia_flatlay_quote",
       "target": "bundle",
       "file": "pin_20261128_134133_btc_15.jpg"
+    },
+    {
+      "ts": "20261128_154131",
+      "slug": "btc_21",
+      "style": "studio_book1_cia_desk",
+      "target": "book1",
+      "file": "pin_20261128_154131_btc_21.jpg"
     }
   ]
 }
