@@ -1,5 +1,5 @@
 {
-  "run_count": 11,
+  "run_count": 12,
   "history": [
     {
       "ts": "20261126_165136",
@@ -77,6 +77,13 @@
       "style": "studio_bundle_marble",
       "target": "bundle",
       "file": "pin_20261128_064129_btc_11.jpg"
+    },
+    {
+      "ts": "20261128_084127",
+      "slug": "hu_15",
+      "style": "satellite_recon_dossier",
+      "target": "book2",
+      "file": "pin_20261128_084127_hu_15.jpg"
     }
   ]
 }
