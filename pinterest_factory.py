@@ -16,6 +16,8 @@ Dispatches via Make #2 Router Branch #3 (media_type="pinterest_whop") with 0 MB 
 ================================================================================
 """
 
+from __future__ import annotations
+
 import argparse
 import datetime
 import io
@@ -25,7 +27,7 @@ import os
 import re
 import sys
 import time
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import requests
@@ -39,11 +41,131 @@ STATE_FILE = os.path.join(BASE_DIR, "state", "pin_history.json")
 BANK_FILE = os.path.join(BASE_DIR, "dossiers_bank.json")
 PUBLISHED_DIR = os.path.join(BASE_DIR, "published")
 
-# Live verified Amazon KDP Kindle URLs (Paperback editions link onto same Amazon detail pages once approved!)
+# Live verified Amazon KDP URLs (Paperback + Kindle auto-linked on Amazon!)
 KDP_LINKS = {
-    "book1": "https://www.amazon.com/dp/B0HT8718HT",  # The Declassified Vault — $22.99 Paperback + $8.99 Kindle / FREE on KU (linked on Amazon!)
+    "book1": "https://www.amazon.com/dp/B0HT8718HT",  # The Declassified Vault — $22.99 Paperback + $8.99 Kindle / FREE on KU
     "book2": "https://www.amazon.com/dp/B0GYB2WDDW",  # History Unsealed — $8.99 Kindle / FREE on Kindle Unlimited
 }
+# Direct Kindle ASINs used automatically during active 48-hour KDP Free Book Promotions ($0.00 FREE!)
+KDP_FREE_PROMO_LINKS = {
+    "book1": "https://www.amazon.com/dp/B0H5BZFQQS",
+    "book2": "https://www.amazon.com/dp/B0GYB2WDDW",
+}
+# Exact Amazon KDP Free Book Promotion dates in Pacific Time (America/Los_Angeles — Amazon KDP's official clock!)
+FREE_PROMO_WINDOWS = {
+    "book1": ("2026-11-30", "2026-12-01"),  # Confirmed 48h Free Book Promotion (Mon Nov 30 – Tue Dec 1 PST)!
+    "book2": None,                           # Ready: set to ("2026-12-04", "2026-12-05") once scheduled in KDP!
+}
+
+
+def is_free_promo_active(book_key: str) -> bool:
+    """Return True when book_key is inside its scheduled Amazon KDP Free Book Promotion (PST)."""
+    override = os.environ.get("FORCE_FREE_PROMO_BOOK", "").strip().lower()
+    if override:
+        return override == str(book_key).lower()
+    win = FREE_PROMO_WINDOWS.get(book_key)
+    if not win:
+        return False
+    try:
+        from zoneinfo import ZoneInfo
+        today_pst = datetime.datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
+    except Exception:
+        today_pst = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=8)).strftime("%Y-%m-%d")
+    return win[0] <= today_pst <= win[1]
+
+
+def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int = 1024, height: int = 768) -> Image.Image | None:
+    """
+    V6.0 FRESH PIN ENGINE — Generates a 100% unique topic-matched 8K photorealistic historical scene
+    via FREE Zero-Key HF ZeroGPU (FLUX.1-schnell -> SD-3.5-Turbo -> FLUX.1-merged) or AI Horde so
+    Pinterest's 2026 visual dedup engine scores EVERY Pin as a brand-new Fresh Pin!
+    """
+    if os.environ.get("DISABLE_AI_SCENES", "").strip().lower() in ("1", "true", "yes"):
+        return None
+    title = str(dossier.get("title") or "").strip()
+    code = clean_code(dossier.get("code") or "")
+    yr = clean_year(dossier.get("year") or "")
+    era = "1950s-1980s Cold War intelligence archive atmosphere" if book_key == "book1" else "historic archival cinema atmosphere"
+    prompt = (
+        f"Dramatic photorealistic 35mm historical documentary photograph depicting: {title} ({code}, {yr}). "
+        f"{era}, dramatic tungsten and volumetric natural lighting, museum-grade National Geographic historical realism, "
+        f"rich shadows and warm editorial color grade, ultra sharp film detail, composition focused in center-lower frame "
+        f"with clean moody darker top band for editorial typography, ZERO text, ZERO words, ZERO letters, ZERO watermarks, "
+        f"ZERO borders, full bleed edge to edge."
+    )
+    neg = "text, letters, words, watermark, signature, logo, frame, border, cartoon, anime, illustration, blurry, lowres"
+    w_s = max(512, min(1024, (width // 64) * 64))
+    h_s = max(512, min(1024, (height // 64) * 64))
+    spaces = [
+        ("FLUX.1-schnell", "https://black-forest-labs-flux-1-schnell.hf.space", "/infer", [prompt, 0, True, w_s, h_s, 4]),
+        ("SD-3.5-Turbo",   "https://stabilityai-stable-diffusion-3-5-large-turbo.hf.space", "/infer", [prompt, neg, 0, True, w_s, h_s, 1.0, 4]),
+        ("FLUX.1-merged",  "https://multimodalart-flux-1-merged.hf.space", "/infer", [prompt, 0, True, w_s, h_s, 3.5, 8]),
+    ]
+    hf_tok = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or "").strip()
+    hdrs = {"Authorization": f"Bearer {hf_tok}"} if hf_tok else {}
+    for label, base, ep, data in spaces:
+        try:
+            r = requests.post(f"{base}/gradio_api/call{ep}", json={"data": data}, headers=hdrs, timeout=18)
+            if r.status_code != 200:
+                continue
+            eid = r.json().get("event_id")
+            if not eid:
+                continue
+            with requests.get(f"{base}/gradio_api/call{ep}/{eid}", headers=hdrs, stream=True, timeout=55) as sr:
+                ev = None
+                for line in sr.iter_lines(decode_unicode=True):
+                    if not line:
+                        continue
+                    if line.startswith("event:"):
+                        ev = line.split(":", 1)[1].strip()
+                    elif line.startswith("data:") and ev == "complete":
+                        payload = json.loads(line.split(":", 1)[1].strip())
+                        img_info = payload[0] if isinstance(payload, list) and payload else None
+                        img_url = img_info.get("url") if isinstance(img_info, dict) else None
+                        if img_url:
+                            ir = requests.get(img_url, headers=hdrs, timeout=25)
+                            if ir.status_code == 200 and len(ir.content) > 25000:
+                                im = Image.open(io.BytesIO(ir.content)).convert("RGB")
+                                print(f"[V6 FRESH AI SCENE OK] {label} {im.size} for '{code}' ({yr})", flush=True)
+                                return im
+        except Exception as _ae:
+            print(f"[V6 AI SCENE SKIP] {label}: {str(_ae)[:90]}", flush=True)
+            continue
+    # Tier 4: Unlimited free AI Horde anonymous GPU cluster fallback
+    try:
+        r = requests.post(
+            "https://stablehorde.net/api/v2/generate/async",
+            headers={"apikey": "0000000000", "Client-Agent": "UnsealedPinterestV6:1.0:github"},
+            json={
+                "prompt": f"{prompt} ### {neg}",
+                "params": {"width": min(768, w_s), "height": min(768, h_s), "steps": 22, "cfg_scale": 7.0, "n": 1},
+                "models": ["AlbedoBase XL (SDXL)", "Juggernaut XL", "ICBINP - I Can't Believe It's Not Photography"],
+                "nsfw": False, "censor_nsfw": True, "r2": True,
+            },
+            timeout=18,
+        )
+        if r.status_code in (200, 202):
+            gid = r.json().get("id")
+            if gid:
+                t0 = time.time()
+                while time.time() - t0 < 55:
+                    time.sleep(4)
+                    chk = requests.get(f"https://stablehorde.net/api/v2/generate/check/{gid}", timeout=12).json()
+                    if chk.get("done"):
+                        st = requests.get(f"https://stablehorde.net/api/v2/generate/status/{gid}", timeout=15).json()
+                        gens = st.get("generations") or []
+                        if gens and gens[0].get("img"):
+                            ir = requests.get(gens[0]["img"], timeout=25)
+                            if ir.status_code == 200 and len(ir.content) > 25000:
+                                im = Image.open(io.BytesIO(ir.content)).convert("RGB")
+                                print(f"[V6 FRESH AI SCENE OK] AI-Horde {im.size} for '{code}' ({yr})", flush=True)
+                                return im
+                        break
+                    if chk.get("wait_time", 0) > 75:
+                        break
+    except Exception:
+        pass
+    return None
 
 BOOK_META = {
     "book1": {
@@ -251,9 +373,29 @@ def add_subtle_paper_grain(im_rgb: Image.Image, strength: float = 5.5) -> Image.
     return Image.fromarray(out, "RGB")
 
 
-def save_behance_500dpi_pin(im_hi: Image.Image, out_jpg: str) -> str:
+def apply_free_promo_ribbon(im: Image.Image, book_key: str) -> None:
+    """When book_key is in an active 48h Free Book Promotion, stamp an ultra-high-CTR Gold/Crimson ribbon!"""
+    if not is_free_promo_active(book_key):
+        return
+    W, H = im.size
+    dr = ImageDraw.Draw(im)
+    # Blazing Crimson + Burnished Gold top urgency banner (never overlaps top masthead at y=108+!)
+    dr.rectangle([0, 0, W, 86], fill=(196, 20, 28, 255))
+    dr.rectangle([0, 82, W, 90], fill=(244, 204, 88, 255))
+    dr.text(
+        (W // 2, 43),
+        "LIMITED 48H FREE KINDLE PROMO  •  $0.00 TODAY ONLY (WAS $8.99)",
+        font=load_font("Montserrat-ExtraBold.ttf", 36),
+        fill=(255, 252, 240, 255),
+        anchor="mm",
+    )
+
+
+def save_behance_500dpi_pin(im_hi: Image.Image, out_jpg: str, book_key: str = "") -> str:
     """Downsample 2000x3000 -> razor-sharp 1000x1500 JPG at 500 DPI."""
     os.makedirs(os.path.dirname(os.path.abspath(out_jpg)), exist_ok=True)
+    if book_key:
+        apply_free_promo_ribbon(im_hi, book_key)
     im = im_hi.convert("RGB").resize((1000, 1500), Image.Resampling.LANCZOS)
     im = im.filter(ImageFilter.UnsharpMask(radius=0.9, percent=108, threshold=2))
     im.save(out_jpg, "JPEG", quality=93, optimize=True, progressive=True, dpi=(500, 500))
@@ -351,7 +493,7 @@ def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> 
     specs = [
         ("EDITION", "PAPERBACK & KU" if is_pb else "KINDLE & KU"),
         ("ARCHIVE", "25 FILES / 86P"),
-        ("PRICE", "$22.99 / $8.99" if is_pb else "$8.99 OR $0 KU"),
+        ("PRICE", "$0.00 FREE 48H!" if is_free_promo_active(book_key) else ("$22.99 / $8.99" if is_pb else "$8.99 OR $0 KU")),
     ]
     f_lbl = load_font("IBMPlexMono-Regular.ttf", 26)
     f_val = load_font("Montserrat-ExtraBold.ttf", 40)
@@ -365,14 +507,14 @@ def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> 
     # Architectural Matte-Obsidian Behance CTA Bar
     cta_y0, cta_y1 = 2580, 2768
     dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=ink)
-    dr.text((M + 76, (cta_y0 + cta_y1) // 2), "SHOP PAPERBACK & KINDLE" if is_pb else "READ NOW ON AMAZON KINDLE", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(250, 246, 238, 255), anchor="lm")
+    dr.text((M + 76, (cta_y0 + cta_y1) // 2), "DOWNLOAD FREE ON AMAZON ($0.00)" if is_free_promo_active(book_key) else ("SHOP PAPERBACK & KINDLE" if is_pb else "READ NOW ON AMAZON KINDLE"), font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(250, 246, 238, 255), anchor="lm")
     # Gold arrow badge on right
     dr.rounded_rectangle([W - M - 310, cta_y0 + 28, W - M - 32, cta_y1 - 28], radius=14, fill=(*meta["gold_bright"], 255))
-    dr.text((W - M - 171, (cta_y0 + cta_y1) // 2), "GET IT →", font=load_font("Montserrat-ExtraBold.ttf", 42), fill=ink, anchor="mm")
+    dr.text((W - M - 171, (cta_y0 + cta_y1) // 2), "FREE →" if is_free_promo_active(book_key) else "GET IT →", font=load_font("Montserrat-ExtraBold.ttf", 42), fill=ink, anchor="mm")
 
     # Minimalist Behance footer signature
     dr.text((W // 2, 2838), f"{meta['title_short']}  •  FREE WITH KINDLE UNLIMITED", font=f_mono_md, fill=muted, anchor="ma")
-    return save_behance_500dpi_pin(im, out_jpg)
+    return save_behance_500dpi_pin(im, out_jpg, book_key=book_key)
 
 
 # ==============================================================================
@@ -458,10 +600,10 @@ def render_behance_obsidian_monolith(dossier: dict, book_key: str, out_jpg: str)
     # Luminous Gold Behance Action Bar
     cta_y0, cta_y1 = 2486, 2678
     dr.rounded_rectangle([M + 40, cta_y0, W - M - 40, cta_y1], radius=24, fill=(*gold, 255))
-    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "OUT NOW ON AMAZON (PB & KINDLE)  →" if is_pb else "AVAILABLE NOW ON AMAZON KINDLE  →", font=load_font("Montserrat-ExtraBold.ttf", 44 if is_pb else 48), fill=(12, 14, 18, 255), anchor="mm")
+    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "DOWNLOAD FREE ON AMAZON NOW ($0.00)  →" if is_free_promo_active(book_key) else ("OUT NOW ON AMAZON (PB & KINDLE)  →" if is_pb else "AVAILABLE NOW ON AMAZON KINDLE  →"), font=load_font("Montserrat-ExtraBold.ttf", 44 if is_pb else 48), fill=(12, 14, 18, 255), anchor="mm")
 
     dr.text((W // 2, 2766), "READ ON ANY PHONE, TABLET OR KINDLE APP  •  NO DEVICE REQUIRED", font=load_font("IBMPlexMono-Regular.ttf", 28), fill=(168, 174, 188, 210), anchor="ma")
-    return save_behance_500dpi_pin(im, out_jpg)
+    return save_behance_500dpi_pin(im, out_jpg, book_key=book_key)
 
 
 # ==============================================================================
@@ -476,15 +618,30 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
     muted = (92, 88, 80, 255)
 
     split_y = 1520
-    # Top 51%: Curated atmospheric Behance photography still
-    scene_file = meta["scenes"][scene_idx % len(meta["scenes"])]
-    scene_path = os.path.join(ASSET_DIR, scene_file)
-    if os.path.exists(scene_path):
-        top_photo = load_cover_crop(scene_path, W, split_y, y_bias=0.45)
-        top_photo = ImageEnhance.Contrast(top_photo).enhance(1.16)
-        top_photo = ImageEnhance.Color(top_photo).enhance(0.92)
+    # Top 51%: V6 FRESH PIN — Generate bespoke AI historical photograph for THIS exact dossier!
+    ai_scene = generate_fresh_ai_historical_scene(dossier, book_key, width=1024, height=768)
+    if ai_scene is not None:
+        # Center-crop resize to W x split_y
+        sr = ai_scene.width / max(1, ai_scene.height)
+        dr_r = W / max(1, split_y)
+        if sr > dr_r:
+            nw = int(ai_scene.height * dr_r)
+            lx = (ai_scene.width - nw) // 2
+            top_photo = ai_scene.crop((lx, 0, lx + nw, ai_scene.height)).resize((W, split_y), Image.Resampling.LANCZOS)
+        else:
+            nh = int(ai_scene.width / dr_r)
+            ty = int((ai_scene.height - nh) * 0.42)
+            top_photo = ai_scene.crop((0, ty, ai_scene.width, ty + nh)).resize((W, split_y), Image.Resampling.LANCZOS)
+        top_photo = ImageEnhance.Contrast(top_photo).enhance(1.10)
     else:
-        top_photo = Image.new("RGB", (W, split_y), (18, 22, 30))
+        scene_file = meta["scenes"][scene_idx % len(meta["scenes"])]
+        scene_path = os.path.join(ASSET_DIR, scene_file)
+        if os.path.exists(scene_path):
+            top_photo = load_cover_crop(scene_path, W, split_y, y_bias=0.45)
+            top_photo = ImageEnhance.Contrast(top_photo).enhance(1.16)
+            top_photo = ImageEnhance.Color(top_photo).enhance(0.92)
+        else:
+            top_photo = Image.new("RGB", (W, split_y), (18, 22, 30))
 
     # Bottom 49%: Warm tactile museum cream card
     bot_paper = add_subtle_paper_grain(Image.new("RGB", (W, H - split_y), (245, 239, 228)), strength=4.0)
@@ -550,7 +707,7 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
     bullets = [
         "86 Full-Color Illustrated Pages",
         "25 Verified Archival Dossiers",
-        "Paperback $22.99 • Kindle $8.99" if is_pb else "Kindle $8.99  •  Free on KU",
+        "FREE Kindle $0.00 (48H!) • PB $22.99" if is_free_promo_active(book_key) else ("Paperback $22.99 • Kindle $8.99" if is_pb else "Kindle $8.99  •  Free on KU"),
         "8.5x11 Color Print & Kindle App" if is_pb else "Read on Phone, iPad or Kindle",
     ]
     f_bul = load_font("Montserrat-SemiBold.ttf", 34)
@@ -563,12 +720,12 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
     # Full-width Architectural Matte-Black CTA Bar at bottom
     cta_y0, cta_y1 = 2546, 2742
     dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=ink)
-    dr.text((M + 72, (cta_y0 + cta_y1) // 2), "SHOP PAPERBACK & KINDLE ON AMAZON" if is_pb else "GET THE KINDLE EDITION ON AMAZON", font=load_font("Montserrat-ExtraBold.ttf", 42 if is_pb else 46), fill=(252, 248, 240, 255), anchor="lm")
+    dr.text((M + 72, (cta_y0 + cta_y1) // 2), "DOWNLOAD FREE ON AMAZON (48H ONLY)" if is_free_promo_active(book_key) else ("SHOP PAPERBACK & KINDLE ON AMAZON" if is_pb else "GET THE KINDLE EDITION ON AMAZON"), font=load_font("Montserrat-ExtraBold.ttf", 42 if is_pb else 46), fill=(252, 248, 240, 255), anchor="lm")
     dr.rounded_rectangle([W - M - 290, cta_y0 + 30, W - M - 30, cta_y1 - 30], radius=14, fill=(*gold, 255))
-    dr.text((W - M - 160, (cta_y0 + cta_y1) // 2), "SHOP →" if is_pb else "$8.99 →", font=load_font("Montserrat-ExtraBold.ttf", 44), fill=ink, anchor="mm")
+    dr.text((W - M - 160, (cta_y0 + cta_y1) // 2), "$0.00 →" if is_free_promo_active(book_key) else ("SHOP →" if is_pb else "$8.99 →"), font=load_font("Montserrat-ExtraBold.ttf", 44), fill=ink, anchor="mm")
 
     dr.text((W // 2, 2820), "UNSEALED ARCHIVES PRESS  •  FREE WITH KINDLE UNLIMITED", font=f_mono, fill=muted, anchor="ma")
-    return save_behance_500dpi_pin(im, out_jpg)
+    return save_behance_500dpi_pin(im, out_jpg, book_key=book_key)
 
 
 # ==============================================================================
@@ -634,7 +791,7 @@ def render_behance_editorial_dossier(dossier: dict, book_key: str, out_jpg: str)
     sy = card_y1 - 385
     dr.text((sx, sy), "86 FULL-COLOR PAGES", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(18, 20, 24, 255))
     dr.text((sx, sy + 68), "25 ARCHIVAL PLATES & MAPS", font=load_font("Montserrat-Bold.ttf", 36), fill=(*accent, 255))
-    dr.text((sx, sy + 132), "PAPERBACK $22.99 • KINDLE $8.99" if is_pb else "KINDLE $8.99  •  FREE ON KU", font=load_font("IBMPlexMono-Bold.ttf", 30 if is_pb else 34), fill=(72, 68, 60, 255))
+    dr.text((sx, sy + 132), "FREE TODAY ($0.00) • PB $22.99" if is_free_promo_active(book_key) else ("PAPERBACK $22.99 • KINDLE $8.99" if is_pb else "KINDLE $8.99  •  FREE ON KU"), font=load_font("IBMPlexMono-Bold.ttf", 30 if is_pb else 34), fill=(72, 68, 60, 255))
 
     # Bottom luminous CTA strip
     cta_y0, cta_y1 = 2360, 2566
@@ -643,7 +800,112 @@ def render_behance_editorial_dossier(dossier: dict, book_key: str, out_jpg: str)
 
     dr.text((W // 2, 2652), "FREE WITH KINDLE UNLIMITED  •  OR $8.99 INSTANT ACCESS", font=load_font("Montserrat-Bold.ttf", 36), fill=(*gold, 250), anchor="ma")
     dr.text((W // 2, 2736), f"UNSEALED ARCHIVES PRESS  •  {meta['title_short']}", font=f_mono, fill=(170, 176, 190, 215), anchor="ma")
-    return save_behance_500dpi_pin(im, out_jpg)
+    return save_behance_500dpi_pin(im, out_jpg, book_key=book_key)
+
+
+# ==============================================================================
+# STYLE 5 (NEW V6.0): BEHANCE CINEMA POSTER (Full-Bleed AI Historical Film Poster!)
+# ==============================================================================
+def render_behance_cinema_poster(dossier: dict, book_key: str, out_jpg: str, scene_idx: int = 0) -> str:
+    W, H = 2000, 3000
+    meta = BOOK_META[book_key]
+    accent = meta["accent"]
+    gold = meta["gold_bright"]
+    is_pb = bool(meta.get("has_paperback"))
+    is_free = is_free_promo_active(book_key)
+
+    ai_scene = generate_fresh_ai_historical_scene(dossier, book_key, width=768, height=1024)
+    if ai_scene is not None:
+        sr = ai_scene.width / max(1, ai_scene.height)
+        dr_r = W / float(H)
+        if sr > dr_r:
+            nw = int(ai_scene.height * dr_r)
+            lx = (ai_scene.width - nw) // 2
+            bg = ai_scene.crop((lx, 0, lx + nw, ai_scene.height)).resize((W, H), Image.Resampling.LANCZOS)
+        else:
+            nh = int(ai_scene.width / dr_r)
+            ty = int((ai_scene.height - nh) * 0.42)
+            bg = ai_scene.crop((0, ty, ai_scene.width, ty + nh)).resize((W, H), Image.Resampling.LANCZOS)
+        bg = ImageEnhance.Contrast(bg).enhance(1.12)
+    else:
+        scene_file = meta["scenes"][scene_idx % len(meta["scenes"])]
+        scene_path = os.path.join(ASSET_DIR, scene_file)
+        bg = load_cover_crop(scene_path, W, H, y_bias=0.45) if os.path.exists(scene_path) else Image.new("RGB", (W, H), (16, 20, 28))
+
+    im = bg.convert("RGBA")
+    # Deep cinematic top + bottom velvet scrims keeping the middle historical drama luminous!
+    scrim = np.zeros((H, W, 4), dtype=np.uint8)
+    ys = np.linspace(0, 1, H)
+    top_a = np.clip((1.0 - ys / 0.34) * 238, 0, 238)
+    bot_a = np.clip(((ys - 0.56) / 0.44) * 246, 0, 246)
+    scrim[:, :, 0] = 9
+    scrim[:, :, 1] = 11
+    scrim[:, :, 2] = 16
+    scrim[:, :, 3] = np.maximum(top_a, bot_a).astype(np.uint8)[:, None]
+    im.alpha_composite(Image.fromarray(scrim, "RGBA"), (0, 0))
+
+    dr = ImageDraw.Draw(im)
+    M = 112
+    draw_registration_marks(dr, W, H, 54, (*gold, 175))
+    f_mono = load_font("IBMPlexMono-Bold.ttf", 30)
+    yr = clean_year(dossier.get("year"))
+    code_up = clean_code(dossier["code"]).upper()
+
+    # Editorial dossier masthead
+    dr.rounded_rectangle([M, 118, M + 490, 184], radius=10, fill=(*accent, 250))
+    dr.text((M + 245, 151), f"ARCHIVE #{str(dossier.get('num', '01')).zfill(2)}  •  {yr}", font=f_mono, fill=(255, 255, 255, 255), anchor="mm")
+    top_r = "FREE $0.00 (48H!)" if is_free else ("PAPERBACK & KINDLE" if is_pb else "AMAZON KINDLE")
+    dr.text((W - M, 151), top_r, font=f_mono, fill=(*gold, 255), anchor="rm")
+
+    # Monumental cinema headline
+    f_h, lines = wrap_lines(dr, dossier["title"], "PlayfairDisplay-Black.ttf", 122, 76, W - 2 * M, max_lines=2)
+    yc = 236
+    for ln in lines:
+        dr.text((M + 5, yc + 7), ln, font=f_h, fill=(0, 0, 0, 200))
+        dr.text((M, yc), ln, font=f_h, fill=(255, 252, 246, 255))
+        yc += int(f_h.size * 1.14)
+    dr.text((M, yc + 24), f"{code_up[:38]}  //  INSIDE {meta['title_short']}", font=f_mono, fill=(*gold, 245))
+
+    # Lower floating book showcase + specs card
+    bk = make_editorial_book_object(book_key, target_h=940, angle=-2.4, border_rgb=gold)
+    paste_layered_shadow(im, bk, (M + 10, 1650), ambient_blur=64, key_off=(24, 36), opacity=195)
+
+    rx = M + bk.width + 70
+    max_rw = W - M - rx - 44
+    # Frosted dark editorial card behind specs for razor-sharp readability over ANY bright or dark AI scene!
+    card_ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cdr = ImageDraw.Draw(card_ov)
+    cdr.rounded_rectangle([rx - 36, 1748, W - M, 2418], radius=24, fill=(10, 12, 18, 205), outline=(*gold, 150), width=3)
+    im = Image.alpha_composite(im, card_ov)
+    dr = ImageDraw.Draw(im)
+    f_bt, bt_lines = wrap_lines(dr, meta["title_short"], "Montserrat-ExtraBold.ttf", 62, 42, max_rw, max_lines=2)
+    yb = 1786
+    for ln in bt_lines:
+        dr.text((rx, yb), ln, font=f_bt, fill=(255, 252, 246, 255))
+        yb += int(f_bt.size * 1.15)
+    dr.rectangle([rx, yb + 18, rx + 210, yb + 28], fill=(*gold, 255))
+    specs = [
+        "86 Full-Color Illustrated Pages",
+        "25 Declassified Historical Files",
+        "FREE TODAY ($0.00) • PB $22.99" if is_free else ("Paperback $22.99 • Kindle $8.99" if is_pb else "Kindle $8.99 • FREE on KU"),
+        "Perfect 2026 History Lover Gift",
+    ]
+    f_sp = load_font("Montserrat-SemiBold.ttf", 35)
+    ysp = yb + 64
+    for sp_t in specs:
+        dr.rectangle([rx, ysp + 14, rx + 16, ysp + 30], fill=(*gold, 255))
+        dr.text((rx + 34, ysp), sp_t, font=f_sp, fill=(240, 236, 226, 255))
+        ysp += 72
+
+    # Blazing CTA bar
+    cta_y0, cta_y1 = 2642, 2826
+    cta_bg = (212, 26, 34, 255) if is_free else (*gold, 255)
+    cta_fg = (255, 255, 255, 255) if is_free else (16, 18, 24, 255)
+    cta_txt = "DOWNLOAD FREE ON AMAZON NOW ($0.00) →" if is_free else ("SHOP PAPERBACK & KINDLE ON AMAZON →" if is_pb else "READ NOW ON AMAZON KINDLE →")
+    dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=cta_bg)
+    dr.text((W // 2, (cta_y0 + cta_y1) // 2), cta_txt, font=load_font("Montserrat-ExtraBold.ttf", 44), fill=cta_fg, anchor="mm")
+    dr.text((W // 2, 2876), "UNSEALED ARCHIVES PRESS  •  AMAZON PRIME & KINDLE UNLIMITED", font=f_mono, fill=(215, 210, 198, 220), anchor="ma")
+    return save_behance_500dpi_pin(im, out_jpg, book_key=book_key)
 
 
 # ------------------------------------------------------------------------------
@@ -686,17 +948,28 @@ def build_seo_copy(dossier: dict, book_key: str, run_idx: int) -> Tuple[str, str
     poster_headline = str(dossier.get("title") or code_clean).strip()
     meta = BOOK_META[book_key]
 
+    is_free = is_free_promo_active(book_key)
     if book_key == "book1":
         book_name = "The Declassified Vault"
-        seeds = [
-            f"{code_clean} cold war",
-            "cold war cia books",
-            "declassified intelligence history books",
-            "best espionage nonfiction kindle",
-        ]
+        seeds = (
+            [
+                f"free kindle history book {code_clean}",
+                "free amazon kindle books today history",
+                "cold war cia books christmas gift for dad",
+                "declassified intelligence history book paperback",
+            ]
+            if is_free
+            else [
+                f"{code_clean} cold war",
+                "christmas gift for dad history buff 2026",
+                "cold war cia books illustrated paperback",
+                "declassified intelligence history books amazon",
+            ]
+        )
         facts = (
-            f"86 full-color illustrated collector pages uncovering {code_clean} ({yr}) "
-            "plus 24 more verified Cold War CIA & KGB espionage operations."
+            (f"LIMITED 48-HOUR FREE KINDLE EVENT ($0.00 TODAY ONLY — Nov 30 to Dec 1, regularly $8.99)! " if is_free else "Perfect 2026 Christmas Gift for Dad & History Lovers — Full-Color 8.5x11 Paperback ($22.99 Amazon Prime) & Kindle ($8.99 / Free on KU). ")
+            + f"86 full-color illustrated collector pages uncovering {code_clean} ({yr}) "
+            + "plus 24 more verified Cold War CIA & KGB espionage operations."
         )
     else:
         book_name = "History Unsealed"
@@ -716,7 +989,7 @@ def build_seo_copy(dossier: dict, book_key: str, run_idx: int) -> Tuple[str, str
         poster_headline=poster_headline,
         dossier_code=code_clean,
         year=yr,
-        price_str=("$22.99 Full-Color Paperback & $8.99 Kindle (FREE on KU) on Amazon" if book_key == "book1" else "$8.99 on Amazon Kindle (FREE with Kindle Unlimited)"),
+        price_str=("FREE ($0.00) ON AMAZON KINDLE FOR 48 HOURS ONLY — Was $8.99! Paperback $22.99 Prime" if is_free else ("$22.99 Full-Color Paperback (Amazon Prime Gift) & $8.99 Kindle (FREE on KU)" if book_key == "book1" else "$8.99 on Amazon Kindle (FREE with Kindle Unlimited — 2026 History Gift)")),
         niche="history",
         niche_seeds=seeds,
         extra_facts=facts,
@@ -724,33 +997,46 @@ def build_seo_copy(dossier: dict, book_key: str, run_idx: int) -> Tuple[str, str
         amazon_alias=("stripbooks" if book_key == "book1" else "digital-text"),
     )
     print(f"[SEO V10 PINTEREST] engine={res['engine']} | mined={res['mined_keywords'][:4]}", flush=True)
-    return str(res["title"])[:100], str(res["description"])[:498], str(res["alt_text"])[:490]
+    out_t = str(res["title"]).strip()
+    if is_free and "free" not in out_t.lower():
+        out_t = f"FREE 48H ($0.00): {out_t}"
+    out_d = str(res["description"]).strip()
+    if is_free and "$0.00" not in out_d:
+        out_d = f"LIMITED 48-HOUR FREE KINDLE PROMOTION ($0.00 Nov 30–Dec 1, regularly $8.99 — Paperback $22.99 on Amazon)! {out_d}"
+    return out_t[:100], out_d[:498], str(res["alt_text"])[:490]
 
 
 def pick_slot(bank: List[dict], run_idx: int, style_override: str = "", book_override: str = "") -> Tuple[str, str, dict]:
-    # Balanced 50/50 Book 1 & Book 2 across ALL 4 Behance Editorial styles!
-    rot = [
-        ("behance_swiss_gallery",     "book1"),
-        ("behance_obsidian_monolith", "book2"),
-        ("behance_tactile_split",     "book1"),
-        ("behance_editorial_dossier", "book2"),
-        ("behance_obsidian_monolith", "book1"),
-        ("behance_swiss_gallery",     "book2"),
-        ("behance_editorial_dossier", "book1"),
-        ("behance_tactile_split",     "book2"),
+    # V6.0 Rotation across ALL 5 Behance Editorial + AI Cinema Poster styles!
+    # Automatically boosts active Free Book Promotion book to 80% share (12/15 daily pins!) during 48h window!
+    styles_all = [
+        "behance_cinema_poster",
+        "behance_tactile_split",
+        "behance_swiss_gallery",
+        "behance_obsidian_monolith",
+        "behance_editorial_dossier",
     ]
-    style, target_key = rot[run_idx % len(rot)]
-    if style_override in ("behance_swiss_gallery", "behance_obsidian_monolith", "behance_tactile_split", "behance_editorial_dossier"):
+    style = styles_all[run_idx % len(styles_all)]
+    if is_free_promo_active("book1"):
+        target_key = "book2" if (run_idx % 5 == 4) else "book1"
+    elif is_free_promo_active("book2"):
+        target_key = "book1" if (run_idx % 5 == 4) else "book2"
+    else:
+        target_key = "book1" if (run_idx % 2 == 0) else "book2"
+
+    if style_override in tuple(styles_all):
         style = style_override
     if book_override in ("book1", "book2"):
         target_key = book_override
 
     pool = [d for d in bank if d["book"] == target_key]
-    dossier = pool[(run_idx // 2) % len(pool)]
+    dossier = pool[run_idx % len(pool)]
     return style, target_key, dossier
 
 
 def render_pin(style: str, dossier: dict, book_key: str, out_jpg: str, run_idx: int = 0) -> str:
+    if style == "behance_cinema_poster":
+        return render_behance_cinema_poster(dossier, book_key, out_jpg, scene_idx=run_idx)
     if style == "behance_swiss_gallery":
         return render_behance_swiss_gallery(dossier, book_key, out_jpg)
     if style == "behance_obsidian_monolith":
@@ -775,7 +1061,7 @@ def main() -> None:
     if args.phase in ("generate", "all"):
         run_idx = int(state.get("run_count", 0))
         style, target_key, dossier = pick_slot(bank, run_idx, args.style, args.book)
-        kdp_link = KDP_LINKS.get(target_key, "").strip()
+        kdp_link = (KDP_FREE_PROMO_LINKS if is_free_promo_active(target_key) else KDP_LINKS).get(target_key, "").strip()
         if not kdp_link:
             print(f"[PAUSED] Amazon KDP link not set for {target_key!r} — skipping.")
             return

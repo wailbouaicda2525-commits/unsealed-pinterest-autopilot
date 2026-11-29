@@ -1,4 +1,4 @@
-name: Unsealed Archives Press — V5 Behance Editorial Pinterest Ads (15x/Day)
+name: Unsealed Archives Press — V6 AI Fresh-Pin & Auto Free-Promo Pinterest Studio (15x/Day)
 
 on:
   # schedule: disabled (triggered punctually 15x/day via cron-job.org #8960552)
@@ -11,6 +11,7 @@ on:
         type: choice
         options:
           - ''
+          - behance_cinema_poster
           - behance_swiss_gallery
           - behance_obsidian_monolith
           - behance_tactile_split
