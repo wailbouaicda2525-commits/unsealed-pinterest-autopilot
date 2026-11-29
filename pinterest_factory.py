@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """
-UNSEALED ARCHIVES PRESS — V4.0 Luxury Museum & Satellite Pinterest -> Amazon KDP Factory ($0/month)
-Generates 15 completely distinct, magazine-grade 1000x1500 (2:3) luxury Pinterest Pins daily
-across 8 rotating formats, 16 AI studio shoots, 50 real archival dossiers, real inside book spreads,
-and live Esri World_Imagery satellite reconnaissance maps!
+================================================================================
+UNSEALED ARCHIVES PRESS — V5.0 BEHANCE EDITORIAL PINTEREST -> AMAZON KDP STUDIO
+================================================================================
+Generates museum-grade 1000x1500 (2:3) Behance-inspired editorial book ad posters
+rendered at 2x supersampling (2000x3000 -> 1000x1500 LANCZOS + UnsharpMask, 500 DPI)
+across 4 luxury Behance art-direction systems & 50 verified archival dossiers:
+  1. behance_swiss_gallery     — Warm Limestone Museum Grid + Real Kindle Cover + Spread
+  2. behance_obsidian_monolith — Dark Architectural Spotlight + Registration Marks + Brass Rules
+  3. behance_tactile_split     — 50/50 Film Still + Cream Paper Card + Seam-Overlapping Book
+  4. behance_editorial_dossier — Neo-Editorial Archival Spread Plate + Floating Kindle Cover
 
-Dispatches via Make #2 Router Branch #3 (media_type="pinterest_whop") with 0 MB Make data transfer:
-15 Pins/day x 31 days x 2 ops = 930 / 1,000 Make #2 Free Ops/Month (93% MAX Efficiency!).
+Dispatches via Make #2 Router Branch #3 (media_type="pinterest_whop") with 0 MB Make transfer:
+15 Pins/day x 31 days x 2 ops = 930 / 1,000 Make #2 Free Ops/Month!
+================================================================================
 """
 
 import argparse
@@ -18,6 +25,8 @@ import os
 import re
 import sys
 import time
+from typing import Dict, List, Tuple
+
 import numpy as np
 import requests
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
@@ -29,872 +38,609 @@ STATE_FILE = os.path.join(BASE_DIR, "state", "pin_history.json")
 BANK_FILE = os.path.join(BASE_DIR, "dossiers_bank.json")
 PUBLISHED_DIR = os.path.join(BASE_DIR, "published")
 
-W, H = 1000, 1500
-
-# Populate live Amazon KDP URLs once approved (safety guard pauses generation/dispatch while empty!)
+# Live verified Amazon KDP Kindle URLs (Paperback editions link onto same Amazon detail pages once approved!)
 KDP_LINKS = {
-    "book1": "",  # The Declassified Vault — Amazon KDP (Paperback $22.99 & Kindle $8.99)
-    "book2": "",  # History Unsealed — Amazon KDP (Paperback $22.99 & Kindle $8.99)
+    "book1": "https://www.amazon.com/dp/B0H5BZFQQS",  # The Declassified Vault — $8.99 Kindle / FREE on Kindle Unlimited
+    "book2": "https://www.amazon.com/dp/B0GYB2WDDW",  # History Unsealed — $8.99 Kindle / FREE on Kindle Unlimited
 }
 
-B1_STUDIO_SCENES = [
-    "hero_b1_war_room.jpg",   # V4 NEW: Pentagon/Cold War tactical mahogany war room + red desk glow
-    "hero_b1_real.jpg",       # CIA walnut desk + brass banker lamp + SECRET folders
-    "hero_b1_hands.jpg",      # Hands holding book by rain-streaked library window
-    "hero_b1_briefcase.jpg",  # Cold War leather diplomatic briefcase + microfilm
-    "hero_b1_cafe.jpg",       # Dark veined marble cafe flat-lay + espresso + sunbeams
-    "hero_b1_vault.jpg",      # Concrete Cold War vault steel shelf + crimson glow
-]
-
-B2_STUDIO_SCENES = [
-    "hero_b2_library_sunbeam.jpg", # V4 NEW: Grand sunlit heritage library oak table + gold dust beams
-    "hero_b2_real.jpg",            # Antique mahogany library table + compass + candle
-    "hero_b2_hands.jpg",           # Hands in camel tweed holding book in grand library
-    "hero_b2_fireplace.jpg",       # Glowing stone fireplace + dark walnut table + amber tea
-    "hero_b2_map_flatlay.jpg",     # Overhead sepia nautical world map + brass compass
-    "hero_b2_museum.jpg",          # Velvet brass exhibition easel + golden dust spotlight
-]
-
-BUNDLE_STUDIO_SCENES = [
-    "hero_bundle_gift_luxury.jpg", # V4 NEW: Ultra-luxury collector gift box edition flatlay
-    "hero_bundle_real.jpg",        # Christie's black veined marble pedestal + golden dust
-    "hero_bundle_desk.jpg",        # Grand mahogany study desk + brass lamp + glowing candles
-    "hero_bundle_flatlay.jpg",     # Kinfolk slate flat-lay + espresso + glasses + compass
-]
-
-LIFESTYLE_FALLBACK_SCENES = [
-    "scene_editorial_coffee.jpg",
-    "scene_cia_desk.jpg",
-    "scene_museum_archive.jpg",
-    "scene_dark_academia.jpg",
-]
-
-# Real geographic coordinates for live Esri World_Imagery satellite reconnaissance pins
-LOCATION_COORDS = {
-    "berlin": (52.5200, 13.4050, 11),
-    "moscow": (55.7558, 37.6173, 10),
-    "soviet": (55.7558, 37.6173, 8),
-    "ussr": (55.7558, 37.6173, 8),
-    "cuba": (23.1136, -82.3666, 9),
-    "havana": (23.1136, -82.3666, 11),
-    "pacific": (28.0, -158.0, 5),
-    "atlantic": (38.0, -35.0, 4),
-    "washington": (38.9072, -77.0369, 11),
-    "langley": (38.9517, -77.1467, 12),
-    "cia": (38.9517, -77.1467, 11),
-    "london": (51.5074, -0.1278, 11),
-    "paris": (48.8566, 2.3522, 11),
-    "vienna": (48.2082, 16.3738, 11),
-    "rome": (41.9028, 12.4964, 11),
-    "egypt": (30.0444, 31.2357, 9),
-    "cairo": (30.0444, 31.2357, 10),
-    "istanbul": (41.0082, 28.9784, 10),
-    "constantinople": (41.0082, 28.9784, 10),
-    "tokyo": (35.6762, 139.6503, 10),
-    "japan": (35.6762, 139.6503, 7),
-    "china": (39.9042, 116.4074, 8),
-    "beijing": (39.9042, 116.4074, 10),
-    "iran": (35.6892, 51.3890, 9),
-    "tehran": (35.6892, 51.3890, 10),
-    "iraq": (33.3152, 44.3661, 9),
-    "vietnam": (21.0285, 105.8542, 9),
-    "korea": (37.5665, 126.9780, 9),
-    "arctic": (72.0, 25.0, 5),
-    "greenland": (76.5319, -68.7032, 7),
-    "alaska": (61.2181, -149.9003, 7),
-    "nevada": (37.2431, -115.7930, 10),
-    "area 51": (37.2431, -115.7930, 11),
-    "athens": (37.9838, 23.7275, 11),
-    "greece": (37.9838, 23.7275, 8),
-    "spain": (40.4168, -3.7038, 8),
-    "india": (28.6139, 77.2090, 8),
-    "jerusalem": (31.7683, 35.2137, 11),
-    "new york": (40.7128, -74.0060, 11),
-    "germany": (51.1657, 10.4515, 7),
-    "europe": (49.5, 11.0, 5),
+BOOK_META = {
+    "book1": {
+        "vol": "VOL. I",
+        "title_short": "THE DECLASSIFIED VAULT",
+        "subtitle_short": "25 Secret Cold War, CIA & KGB Operations",
+        "cover_file": "book1_kindle_cover.jpg",
+        "fallback_cover": "book1_cover.png",
+        "spread_file": "book1_spread.jpg",
+        "accent": (196, 36, 38),       # Archival Vermilion
+        "gold": (198, 154, 58),        # Burnished Brass
+        "gold_bright": (238, 198, 88), # Spotlight Gold
+        "scenes": ['scene_cia_desk.jpg', 'scene_dark_academia.jpg', 'scene_museum_archive.jpg', 'scene_collector_pedestal.jpg', 'scene_editorial_coffee.jpg'],
+    },
+    "book2": {
+        "vol": "VOL. II",
+        "title_short": "HISTORY UNSEALED",
+        "subtitle_short": "25 Hidden Turning Points That Rewrote History",
+        "cover_file": "book2_kindle_cover.jpg",
+        "fallback_cover": "book2_cover.png",
+        "spread_file": "book2_spread.jpg",
+        "accent": (176, 128, 42),      # Museum Bronze-Gold
+        "gold": (194, 150, 56),
+        "gold_bright": (240, 200, 92),
+        "scenes": ['scene_cia_desk.jpg', 'scene_dark_academia.jpg', 'scene_museum_archive.jpg', 'scene_collector_pedestal.jpg', 'scene_editorial_coffee.jpg'],
+    },
 }
-
-PIXABAY_QUERIES = [
-    "dark antique library books",
-    "vintage compass map desk",
-    "moody coffee desk notebook",
-    "old archive documents paper",
-    "dark academia candle books",
-    "antique pocket watch wood",
-    "vintage museum dark gallery",
-    "rainy window warm lamp night",
-]
 
 SEO_TEMPLATES = {
     "book1": [
-        "Declassified {year}: {code} — Real Cold War CIA & KGB Secret Files",
-        "{code} ({year}) — Inside The Declassified Vault Illustrated History Book",
-        "The True Story of {code} ({year}) | 25 Secret Cold War Operations",
-        "Cold War Secrets Unsealed: {code} — 86-Page Full-Color Collector's Book on Amazon",
+        "Declassified {year}: {code} — Inside The Declassified Vault (Amazon Kindle)",
+        "{code} ({year}) — 25 Secret Cold War CIA & KGB Files | Illustrated Book",
+        "The True Story of {code} ({year}) | 86 Full-Color Archival Pages on Kindle",
+        "Cold War Secrets Unsealed: {code} — Free on Kindle Unlimited ($8.99 Kindle)",
     ],
     "book2": [
-        "Hidden History ({year}): {code} — The Turning Point Textbooks Left Out",
-        "{code} ({year}) — History Unsealed Illustrated Archival Book",
-        "The Untold Story of {code} ({year}) | 25 Forgotten Turning Points",
-        "What Really Happened in {year}: {code} — 86-Page Full-Color Collector's Book on Amazon",
-    ],
-    "series": [
-        "50 Secret Stories History Left Out — 2 Full-Color Illustrated Books on Amazon",
-        "{code} + Real Declassified Files | Unsealed Archives Collector's Series",
-        "For History Lovers: 172 Full-Color Pages of CIA Secrets & Hidden Turning Points",
-        "Cold War Espionage + Unsealed History — Official Amazon Paperback & Kindle Series",
+        "Hidden History ({year}): {code} — Inside History Unsealed (Amazon Kindle)",
+        "{code} ({year}) — 25 Forgotten Turning Points | Illustrated Collector Book",
+        "The Untold Story of {code} ({year}) | 86 Full-Color Archival Pages on Kindle",
+        "What Really Happened in {year}: {code} — Free on Kindle Unlimited ($8.99)",
     ],
 }
 
 
-def load_font(name, size):
+# ------------------------------------------------------------------------------
+# TYPOGRAPHY & IMAGE UTILITIES (2x SUPERSAMPLED 2000x3000 -> 1000x1500 @ 500 DPI)
+# ------------------------------------------------------------------------------
+def load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
     p = os.path.join(FONT_DIR, name)
     if os.path.exists(p):
-        return ImageFont.truetype(p, size)
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            pass
+    for fb in ("DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"):
+        for d in ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/truetype/liberation"):
+            fp = os.path.join(d, fb)
+            if os.path.exists(fp):
+                return ImageFont.truetype(fp, size)
     return ImageFont.load_default()
 
 
-def clean_code(raw_code):
+def clean_code(raw_code: str) -> str:
     txt = str(raw_code or "").strip()
     txt = re.sub(r"^ARCHIVE\s*#\d+\s*[•\-—:]\s*", "", txt, flags=re.IGNORECASE)
     return txt.strip()
 
 
-def clean_year(raw_year):
-    txt = str(raw_year or "ARCHIVE").replace("–", "-").replace("—", "-").strip()
-    m = re.search(r"\b\d{4}(?:\s*-\s*\d{4})?\b", txt)
-    if m:
-        return re.sub(r"\s*", "", m.group(0))
-    return txt[:12]
+def clean_year(raw_y) -> str:
+    s = str(raw_y or "").strip()
+    m = re.search(r"\b(\d{3,4}(?:\s*[–\-]\s*\d{2,4})?)\b", s)
+    return m.group(1) if m else (s[:12] or "ARCHIVE")
 
 
-def trim_words(text, max_chars=135):
-    """Trim smoothly at a full word boundary (never chop mid-word)."""
-    s = " ".join(str(text or "").strip().split())
-    if len(s) <= max_chars:
-        return s
-    cut = s[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;:-.")
-    return cut + "..."
+def load_cover_crop(path: str, w: int, h: int, y_bias: float = 0.50) -> Image.Image:
+    im = Image.open(path).convert("RGB")
+    iw, ih = im.size
+    sc = max(w / max(1, iw), h / max(1, ih))
+    nw, nh = int(round(iw * sc)), int(round(ih * sc))
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    x0 = (nw - w) // 2
+    y0 = int(round((nh - h) * y_bias))
+    y0 = max(0, min(nh - h, y0))
+    return im.crop((x0, y0, x0 + w, y0 + h))
 
 
-def wrap_exact(draw, text, font, max_w):
-    words = str(text or "").strip().split()
-    lines, cur = [], ""
-    for w in words:
-        test = (cur + " " + w).strip()
-        if draw.textlength(test, font=font) <= max_w or not cur:
-            cur = test
-        else:
-            lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
+def load_book_cover(book_key: str) -> Image.Image:
+    meta = BOOK_META[book_key]
+    for fn in (meta["cover_file"], meta["fallback_cover"]):
+        p = os.path.join(ASSET_DIR, fn)
+        if os.path.exists(p):
+            return Image.open(p).convert("RGB")
+    return Image.new("RGB", (800, 1280), (16, 20, 30))
 
 
-def fit_headline(draw, text, font_name, max_sz, min_sz, max_w, max_lines=3):
-    for sz in range(max_sz, min_sz - 1, -2):
+def load_book_spread(book_key: str) -> Image.Image:
+    p = os.path.join(ASSET_DIR, BOOK_META[book_key]["spread_file"])
+    if os.path.exists(p):
+        return Image.open(p).convert("RGB")
+    return load_book_cover(book_key)
+
+
+def wrap_lines(dr: ImageDraw.ImageDraw, text: str, font_name: str, start_sz: int, min_sz: int, max_px: int, max_lines: int = 2) -> Tuple[ImageFont.FreeTypeFont, List[str]]:
+    words = text.split()
+    for sz in range(start_sz, min_sz - 1, -4):
         f = load_font(font_name, sz)
-        lines = wrap_exact(draw, text, f, max_w)
-        if len(lines) <= max_lines and all(draw.textlength(ln, font=f) <= max_w for ln in lines):
+        lines: List[str] = []
+        cur = ""
+        for w in words:
+            cand = (cur + " " + w).strip()
+            if dr.textlength(cand, font=f) <= max_px:
+                cur = cand
+            else:
+                if cur:
+                    lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
+        if len(lines) <= max_lines and all(dr.textlength(ln, font=f) <= max_px for ln in lines):
             return f, lines
     f = load_font(font_name, min_sz)
-    lines = wrap_exact(draw, text, f, max_w)[:max_lines]
-    return f, lines
-
-
-def load_cover_crop(img_path, tw, th, y_bias=0.34):
-    if not img_path or not os.path.exists(img_path):
-        return Image.new("RGB", (tw, th), (14, 15, 20))
-    im = Image.open(img_path).convert("RGB")
-    arr = np.array(im)
-    ih, iw = arr.shape[:2]
-    cut_y = ih
-    for yy in range(ih - 1, max(1, int(ih * 0.86)), -1):
-        if float(arr[yy].mean()) > 236.0:
-            cut_y = yy
+    out = []
+    cur = ""
+    for w in words:
+        cand = (cur + " " + w).strip()
+        if dr.textlength(cand, font=f) <= max_px or not cur:
+            cur = cand
         else:
-            break
-    if cut_y < ih - 4:
-        im = im.crop((0, 0, iw, max(100, cut_y - 4)))
-        iw, ih = im.size
-    sc = max(tw / float(iw), th / float(ih))
-    nw, nh = max(tw, int(round(iw * sc))), max(th, int(round(ih * sc)))
-    rs = im.resize((nw, nh), Image.LANCZOS)
-    x0 = max(0, (nw - tw) // 2)
-    y0 = max(0, min(nh - th, int((nh - th) * y_bias)))
-    return rs.crop((x0, y0, x0 + tw, y0 + th))
+            out.append(cur)
+            cur = w
+            if len(out) >= max_lines - 1:
+                break
+    if cur:
+        out.append(cur)
+    return f, out[:max_lines]
 
 
-def add_grain(im_rgb, sigma=5.5, seed=1974):
-    arr = np.array(im_rgb, dtype=np.float32)
-    rng = np.random.default_rng(seed)
-    noise = rng.normal(0, sigma, (arr.shape[0], arr.shape[1], 1)).astype(np.float32)
-    return Image.fromarray(np.clip(arr + noise, 0, 255).astype(np.uint8), mode="RGB")
+def make_editorial_book_object(book_key: str, target_h: int, angle: float = 0.0, border_rgb=(210, 174, 92)) -> Image.Image:
+    """Create a razor-sharp Behance-style hardcover/Kindle book presentation with subtle spine sheen & rim."""
+    cov = load_book_cover(book_key)
+    aspect = cov.width / max(1.0, cov.height)
+    tw = int(round(target_h * aspect))
+    cov = cov.resize((tw, target_h), Image.Resampling.LANCZOS).convert("RGBA")
 
+    # Add realistic left-edge book spine crease + soft studio highlight sheen!
+    ov = Image.new("RGBA", (tw, target_h), (0, 0, 0, 0))
+    arr = np.zeros((target_h, tw, 4), dtype=np.uint8)
+    # Subtle spine groove at x = 2.5%..5.5%
+    x_sp0 = max(4, int(tw * 0.022))
+    x_sp1 = max(x_sp0 + 4, int(tw * 0.044))
+    arr[:, 0:x_sp0, 3] = 28
+    arr[:, x_sp0:x_sp1, 0:3] = 255
+    arr[:, x_sp0:x_sp1, 3] = 34
+    arr[:, x_sp1:x_sp1 + 5, 3] = 56
+    ov = Image.fromarray(arr, "RGBA")
+    cov = Image.alpha_composite(cov, ov)
 
-def to_silver_mono(im_rgb):
-    g = np.array(im_rgb.convert("L"), dtype=np.float32)
-    g = np.clip(((g / 255.0) ** 1.14) * 255.0, 0, 255)
-    g = np.clip((g - 116.0) * 1.24 + 114.0, 0, 255)
-    return Image.fromarray(np.stack([g, np.clip(g * 0.98, 0, 255), np.clip(g * 0.95, 0, 255)], axis=2).astype(np.uint8), mode="RGB")
+    # Crisp 3px museum hairline rim
+    dr = ImageDraw.Draw(cov)
+    dr.rectangle([0, 0, tw - 1, target_h - 1], outline=(*border_rgb, 155), width=3)
 
-
-def to_cinema_gold(im_rgb):
-    arr = np.array(im_rgb, dtype=np.float32)
-    arr[:, :, 0] = np.clip(arr[:, :, 0] * 1.10, 0, 255)
-    arr[:, :, 1] = np.clip(arr[:, :, 1] * 1.01, 0, 255)
-    arr[:, :, 2] = np.clip(arr[:, :, 2] * 0.84, 0, 255)
-    return ImageEnhance.Contrast(Image.fromarray(arr.astype(np.uint8), mode="RGB")).enhance(1.16)
-
-
-def blend_studio_zones(im_rgb, top_solid=0.16, top_fade=0.33, bot_fade=0.80, bot_solid=0.92, bg_rgb=(9, 10, 14)):
-    """Smoothly darken top headline zone & bottom CTA zone (also blends any subtle studio edge bands)."""
-    arr = np.array(im_rgb, dtype=np.float32)
-    ys = np.linspace(0.0, 1.0, im_rgb.height, dtype=np.float32)[:, None, None]
-    top_m = np.clip((top_fade - ys) / max(0.001, (top_fade - top_solid)), 0.0, 1.0) ** 1.35
-    bot_m = np.clip((ys - bot_fade) / max(0.001, (bot_solid - bot_fade)), 0.0, 1.0) ** 1.35
-    dark = np.maximum(top_m, bot_m)
-    bg = np.array(bg_rgb, dtype=np.float32)[None, None, :]
-    out = arr * (1.0 - dark) + bg * dark
-    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), mode="RGB")
-
-
-def draw_shadow_text(dr, pos, text, font, fill, anchor="la", sh_off=3):
-    x, y = pos
-    dr.text((x + sh_off, y + sh_off), text, font=font, fill=(0, 0, 0, 200), anchor=anchor)
-    dr.text((x, y), text, font=font, fill=fill, anchor=anchor)
-
-
-def draw_luxury_cta(im, x0, y0, x1, y1, text, font, bg_rgb, fg_rgb, border_rgb=(255, 255, 255), radius=14):
-    """Draw a high-converting luxury CTA pill with luminous top bevel and crisp drawn geometric vector arrow."""
-    # Soft drop shadow
-    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 6, x1, y1 + 8], radius=radius, fill=(0, 0, 0, 125))
-    sh = sh.filter(ImageFilter.GaussianBlur(10))
-    im.alpha_composite(sh)
-
-    dr = ImageDraw.Draw(im)
-    dr.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=(*bg_rgb, 255), outline=(*border_rgb, 145), width=2)
-    # Subtle top inner highlight line
-    dr.line([(x0 + radius, y0 + 2), (x1 - radius, y0 + 2)], fill=(255, 255, 255, 80), width=1)
-
-    tw = dr.textlength(text, font=font)
-    arrow_w = 34
-    cx = (x0 + x1) // 2
-    cy = (y0 + y1) // 2
-    tx = int(cx - (tw + arrow_w) / 2)
-    dr.text((tx, cy), text, font=font, fill=(*fg_rgb, 255), anchor="lm")
-
-    # Crisp drawn geometric vector arrow
-    ax0 = int(tx + tw + 14)
-    ax1 = ax0 + 22
-    dr.line([(ax0, cy), (ax1 - 2, cy)], fill=(*fg_rgb, 255), width=3)
-    dr.polygon([(ax1 + 3, cy), (ax1 - 7, cy - 7), (ax1 - 7, cy + 7)], fill=(*fg_rgb, 255))
-
-
-def make_floating_book_3d(book_key, target_w=178, angle=-4.0, gold_border=True):
-    """Create a tactile 3D mini book cover with realistic spine crease, page edge & gold hairline."""
-    cov_file = "book1_cover.png" if book_key == "book1" else "book2_cover.png"
-    p = os.path.join(ASSET_DIR, cov_file)
-    if not os.path.exists(p):
-        return None
-    cov = Image.open(p).convert("RGBA")
-    th = int(cov.height * (target_w / float(cov.width)))
-    cov = cov.resize((target_w, th), Image.LANCZOS)
-
-    arr = np.array(cov, dtype=np.float32)
-    sw = max(10, int(target_w * 0.06))
-    arr[:, : max(2, sw // 3), :3] *= 0.72
-    arr[:, sw // 2 : sw // 2 + 2, :3] *= 0.68
-    arr[:, sw // 2 + 2 : sw // 2 + 4, :3] = np.clip(arr[:, sw // 2 + 2 : sw // 2 + 4, :3] * 1.15, 0, 255)
-    cov = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
-
-    edge = 7
-    out = Image.new("RGBA", (target_w + edge, th + 4), (0, 0, 0, 0))
-    d = ImageDraw.Draw(out)
-    d.rectangle([target_w - 1, 3, target_w + edge - 1, th + 1], fill=(236, 228, 212, 255))
-    for lx in range(target_w, target_w + edge, 2):
-        d.line([(lx, 3), (lx, th + 1)], fill=(195, 186, 168, 255), width=1)
-    out.paste(cov, (0, 0))
-    if gold_border:
-        d.rectangle([0, 0, target_w - 1, th - 1], outline=(244, 194, 62, 190), width=2)
     if abs(angle) > 0.1:
-        out = out.rotate(angle, resample=Image.BICUBIC, expand=True)
-    return out
+        cov = cov.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
+    return cov
 
 
-def paste_with_shadow(canvas, item, pos, off=(10, 16), blur=20, opacity=175):
-    if item is None:
-        return
-    pad = blur * 3
-    w, h = item.size
-    mask = item.split()[3]
-    sh = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
-    sh.paste(Image.new("RGBA", (w, h), (0, 0, 0, opacity)), (pad, pad), mask)
-    sh = sh.filter(ImageFilter.GaussianBlur(blur))
-    canvas.alpha_composite(sh, (pos[0] + off[0] - pad, pos[1] + off[1] - pad))
-    canvas.alpha_composite(item, pos)
+def paste_layered_shadow(
+    canvas: Image.Image,
+    obj: Image.Image,
+    xy: Tuple[int, int],
+    ambient_blur: int = 54,
+    key_off: Tuple[int, int] = (24, 38),
+    key_blur: int = 28,
+    opacity: int = 165,
+) -> None:
+    """Multi-layer Behance gallery drop shadow (soft ambient contact + directional key shadow)."""
+    x, y = xy
+    alpha = obj.split()[3]
+    # Layer 1: wide soft ambient shadow
+    pad1 = ambient_blur * 2
+    sh1 = Image.new("RGBA", (obj.width + pad1 * 2, obj.height + pad1 * 2), (0, 0, 0, 0))
+    sh1_a = alpha.point(lambda p: int(p * (opacity * 0.55) / 255))
+    sh1.paste((10, 12, 18, 255), (pad1, pad1), sh1_a)
+    sh1 = sh1.filter(ImageFilter.GaussianBlur(ambient_blur))
+    canvas.alpha_composite(sh1, (x - pad1 + key_off[0] // 2, y - pad1 + key_off[1] // 2))
+
+    # Layer 2: tighter directional key shadow
+    pad2 = key_blur * 2
+    sh2 = Image.new("RGBA", (obj.width + pad2 * 2, obj.height + pad2 * 2), (0, 0, 0, 0))
+    sh2_a = alpha.point(lambda p: int(p * opacity / 255))
+    sh2.paste((6, 8, 14, 255), (pad2, pad2), sh2_a)
+    sh2 = sh2.filter(ImageFilter.GaussianBlur(key_blur))
+    canvas.alpha_composite(sh2, (x - pad2 + key_off[0], y - pad2 + key_off[1]))
+
+    canvas.alpha_composite(obj, (x, y))
 
 
-def fetch_esri_satellite_map(dossier, tw=W, th=H):
-    """Fetch seamless live Esri World_Imagery satellite tiles for the dossier's geographic theatre ($0, no API key!)."""
-    blob = f"{dossier.get('location', '')} {dossier.get('title', '')} {dossier.get('code', '')} {dossier.get('subtitle', '')}".lower()
-    lat, lon, zoom = 52.5200, 13.4050, 9  # default Cold War Berlin theatre
-    for key, coords in LOCATION_COORDS.items():
-        if key in blob:
-            lat, lon, zoom = coords
-            break
-
-    # Slippy tile conversion
-    lat_rad = math.radians(lat)
-    n = 2.0 ** zoom
-    xtile = int((lon + 180.0) / 360.0 * n)
-    ytile = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
-
-    grid_x, grid_y = 4, 6
-    canvas = Image.new("RGB", (grid_x * 256, grid_y * 256), (12, 18, 26))
-    ok_tiles = 0
-    for dx in range(-grid_x // 2, grid_x // 2):
-        for dy in range(-grid_y // 2, grid_y // 2):
-            tx = (xtile + dx) % int(n)
-            ty = max(0, min(int(n) - 1, ytile + dy))
-            url = f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{zoom}/{ty}/{tx}"
-            try:
-                r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
-                if r.status_code == 200 and len(r.content) > 2000:
-                    tile = Image.open(io.BytesIO(r.content)).convert("RGB")
-                    canvas.paste(tile, ((dx + grid_x // 2) * 256, (dy + grid_y // 2) * 256))
-                    ok_tiles += 1
-            except Exception:
-                pass
-    if ok_tiles < 8:
-        # Graceful local fallback if sandbox/runner has temporary network block
-        return load_cover_crop(os.path.join(ASSET_DIR, "hero_b2_map_flatlay.jpg"), tw, th, y_bias=0.5), lat, lon
-
-    # Center-crop & apply tactical espionage satellite color grade (deep moody intelligence navy-emerald)
-    sc = max(tw / float(canvas.width), th / float(canvas.height))
-    rs = canvas.resize((int(canvas.width * sc), int(canvas.height * sc)), Image.LANCZOS)
-    x0 = (rs.width - tw) // 2
-    y0 = (rs.height - th) // 2
-    crop = rs.crop((x0, y0, x0 + tw, y0 + th))
-
-    arr = np.array(crop, dtype=np.float32)
-    arr[:, :, 0] *= 0.62
-    arr[:, :, 1] *= 0.72
-    arr[:, :, 2] *= 0.84
-    graded = ImageEnhance.Contrast(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))).enhance(1.22)
-    return graded, lat, lon
+def add_subtle_paper_grain(im_rgb: Image.Image, strength: float = 5.5) -> Image.Image:
+    rng = np.random.default_rng(42)
+    arr = np.asarray(im_rgb, dtype=np.float32)
+    noise = rng.normal(0.0, strength, (arr.shape[0], arr.shape[1], 1)).astype(np.float32)
+    out = np.clip(arr + noise, 0, 255).astype(np.uint8)
+    return Image.fromarray(out, "RGB")
 
 
-def fetch_pixabay_backdrop(run_idx):
-    key = os.environ.get("PIXABAY_API_KEY", "").strip()
-    if not key:
-        return None
-    try:
-        q = PIXABAY_QUERIES[run_idx % len(PIXABAY_QUERIES)]
-        r = requests.get(
-            "https://pixabay.com/api/",
-            params={
-                "key": key,
-                "q": q,
-                "image_type": "photo",
-                "orientation": "vertical",
-                "min_width": 800,
-                "safesearch": "true",
-                "per_page": 20,
-            },
-            timeout=12,
-        )
-        if r.status_code == 200:
-            hits = r.json().get("hits", [])
-            if hits:
-                pick = hits[(run_idx // len(PIXABAY_QUERIES)) % len(hits)]
-                img_url = pick.get("largeImageURL") or pick.get("webformatURL")
-                if img_url:
-                    ir = requests.get(img_url, timeout=15)
-                    if ir.status_code == 200 and len(ir.content) > 25000:
-                        im = Image.open(io.BytesIO(ir.content)).convert("RGB")
-                        sc = max(W / float(im.width), H / float(im.height))
-                        nw, nh = max(W, int(round(im.width * sc))), max(H, int(round(im.height * sc)))
-                        rs = im.resize((nw, nh), Image.LANCZOS)
-                        x0, y0 = (nw - W) // 2, (nh - H) // 2
-                        return rs.crop((x0, y0, x0 + W, y0 + H))
-    except Exception:
-        pass
-    return None
+def save_behance_500dpi_pin(im_hi: Image.Image, out_jpg: str) -> str:
+    """Downsample 2000x3000 -> razor-sharp 1000x1500 JPG at 500 DPI."""
+    os.makedirs(os.path.dirname(os.path.abspath(out_jpg)), exist_ok=True)
+    im = im_hi.convert("RGB").resize((1000, 1500), Image.Resampling.LANCZOS)
+    im = im.filter(ImageFilter.UnsharpMask(radius=0.9, percent=108, threshold=2))
+    im.save(out_jpg, "JPEG", quality=93, optimize=True, progressive=True, dpi=(500, 500))
+    return out_jpg
+
+
+def draw_registration_marks(dr: ImageDraw.ImageDraw, W: int, H: int, m: int, col: Tuple[int, int, int, int]) -> None:
+    """Behance luxury print case-study corner registration crosses."""
+    L = 22
+    for cx, cy in [(m, m), (W - m, m), (m, H - m), (W - m, H - m)]:
+        dr.line([(cx - L, cy), (cx + L, cy)], fill=col, width=3)
+        dr.line([(cx, cy - L), (cx, cy + L)], fill=col, width=3)
 
 
 # ==============================================================================
-# STYLE 1: PHOTOREALISTIC BOOK 1 STUDIO SHOOT ROTATION (6 UNIQUE SCENES — AMAZON KDP)
+# STYLE 1: BEHANCE SWISS GALLERY (Warm Limestone Cream — Giant Thumb-Stopper!)
 # ==============================================================================
-def render_style_1_studio_b1(dossier, out_jpg, scene_idx=0):
-    scene_file = B1_STUDIO_SCENES[scene_idx % len(B1_STUDIO_SCENES)]
-    bg = load_cover_crop(os.path.join(ASSET_DIR, scene_file), W, H, y_bias=0.50)
-    bg = blend_studio_zones(bg, top_solid=0.22, top_fade=0.38, bot_fade=0.78, bot_solid=0.87, bg_rgb=(9, 10, 14))
+def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> str:
+    W, H = 2000, 3000
+    meta = BOOK_META[book_key]
+    accent = meta["accent"]
+    ink = (18, 20, 24, 255)
+    muted = (92, 88, 80, 255)
+    hairline = (196, 186, 170, 255)
+
+    bg = Image.new("RGB", (W, H), (243, 237, 226))  # Warm gallery limestone
+    bg = add_subtle_paper_grain(bg, strength=4.0)
     im = bg.convert("RGBA")
     dr = ImageDraw.Draw(im)
 
-    dr.rectangle([34, 34, W - 34, H - 34], outline=(255, 255, 255, 76), width=1)
+    M = 112
+    draw_registration_marks(dr, W, H, 56, (165, 154, 138, 200))
+
+    # Top Swiss masthead strip with crisp hairlines
+    f_mono_sm = load_font("IBMPlexMono-Bold.ttf", 30)
+    f_mono_md = load_font("IBMPlexMono-Bold.ttf", 34)
+    dr.line([(M, 120), (W - M, 120)], fill=ink, width=4)
+    dr.text((M, 146), "UNSEALED ARCHIVES PRESS", font=f_mono_sm, fill=ink)
+    dr.text((W // 2, 146), f"{meta['vol']}  //  ILLUSTRATED EDITION", font=f_mono_sm, fill=(*accent, 255), anchor="ma")
+    dr.text((W - M, 146), "AMAZON KINDLE", font=f_mono_sm, fill=ink, anchor="ra")
+    dr.line([(M, 200), (W - M, 200)], fill=hairline, width=3)
+
+    # Editorial Dossier Kicker + Monumental Serif Headline
     yr = clean_year(dossier.get("year"))
-    dr.rectangle([58, 62, 74, 78], fill=(228, 30, 34, 255))
-    dr.text((88, 60), "DECLASSIFIED COLD WAR DOSSIER", font=load_font("IBMPlexMono-Bold.ttf", 19), fill=(242, 66, 68, 255))
-    dr.text((W - 58, 60), f"FILE #{dossier['num']} // {yr}", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(228, 232, 240, 235), anchor="ra")
-
-    f_t, lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 52, 34, W - 116, max_lines=3)
-    yc = 104
-    for ln in lines:
-        draw_shadow_text(dr, (58, yc), ln, f_t, (252, 250, 246, 255))
-        yc += int(f_t.size * 1.18)
-
     code_up = clean_code(dossier["code"]).upper()
-    f_c, _ = fit_headline(dr, code_up, "IBMPlexMono-Bold.ttf", 24, 16, W - 160, max_lines=1)
-    cw = int(dr.textlength(code_up, font=f_c))
-    ry = min(yc + 10, 312)
-    dr.rectangle([58, ry, 58 + cw + 32, ry + 42], fill=(224, 28, 32, 255))
-    dr.text((74, ry + 21), code_up, font=f_c, fill=(255, 255, 255, 255), anchor="lm")
+    dr.text((M, 244), f"ARCHIVE NO. {str(dossier.get('num', '01')).zfill(2)}  —  {yr}  //  {code_up[:34]}", font=f_mono_sm, fill=muted)
 
-    dr.text((W // 2, 1276), "86 FULL-COLOR PAGES  |  25 SECRET CIA & KGB FILES  |  8.5x11 PAPERBACK", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(242, 198, 72, 245), anchor="mt")
-    draw_luxury_cta(im, 64, 1320, W - 64, 1412, "GET IT ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 28), (224, 30, 34), (255, 255, 255), (244, 194, 62))
-    dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1428), "PAPERBACK $22.99  |  KINDLE EDITION $8.99  •  AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 200, 214, 220), anchor="mt")
-
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
-
-
-# ==============================================================================
-# STYLE 2: TASCHEN 2-BOOK COLLECTOR'S SERIES SHOOT ROTATION (4 UNIQUE SCENES — AMAZON KDP)
-# ==============================================================================
-def render_style_2_studio_bundle(dossier, out_jpg, scene_idx=0):
-    scene_file = BUNDLE_STUDIO_SCENES[scene_idx % len(BUNDLE_STUDIO_SCENES)]
-    bg = load_cover_crop(os.path.join(ASSET_DIR, scene_file), W, H, y_bias=0.50)
-    bg = blend_studio_zones(bg, top_solid=0.22, top_fade=0.36, bot_fade=0.72, bot_solid=0.80, bg_rgb=(9, 10, 14))
-    im = bg.convert("RGBA")
-    dr = ImageDraw.Draw(im)
-
-    dr.rectangle([32, 32, W - 32, H - 32], outline=(244, 194, 62, 140), width=2)
-
-    dr.rounded_rectangle([232, 56, W - 232, 102], radius=23, fill=(224, 30, 34, 255))
-    dr.text((W // 2, 79), "COLLECTOR'S SERIES  |  PAPERBACK & KINDLE", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(255, 255, 255, 255), anchor="mm")
-
-    draw_shadow_text(dr, (W // 2, 124), "50 REAL STORIES", load_font("Montserrat-ExtraBold.ttf", 72), (255, 255, 255, 255), anchor="mt", sh_off=4)
-    draw_shadow_text(dr, (W // 2, 206), "HISTORY LEFT OUT", load_font("Montserrat-ExtraBold.ttf", 68), (246, 200, 64, 255), anchor="mt", sh_off=4)
-
-    code_up = clean_code(dossier["code"]).upper()[:26]
-    yr = clean_year(dossier.get("year"))
-    dr.text((W // 2, 304), f"FEATURING: {code_up} ({yr}) + 49 MORE ARCHIVAL FILES", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(226, 230, 240, 240), anchor="mt")
-
-    cx, cy = 858, 444
-    dr.ellipse([cx - 64, cy - 64, cx + 64, cy + 64], fill=(224, 30, 34, 255), outline=(255, 255, 255, 245), width=4)
-    dr.text((cx, cy - 16), "FULL", font=load_font("Montserrat-ExtraBold.ttf", 24), fill=(255, 255, 255, 255), anchor="mm")
-    dr.text((cx, cy + 18), "COLOR", font=load_font("Montserrat-ExtraBold.ttf", 30), fill=(252, 214, 72, 255), anchor="mm")
-
-    dr.text((W // 2, 1172), "2 ILLUSTRATED MONOGRAPHS  |  172 COLOR PAGES  |  8.5x11 PAPERBACK & KINDLE", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(235, 238, 245, 240), anchor="mt")
-
-    py = 1248
-    dr.text((W // 2, py), "PAPERBACK $22.99  •  KINDLE $8.99", font=load_font("Montserrat-ExtraBold.ttf", 40), fill=(255, 255, 255, 255), anchor="mm")
-
-    draw_luxury_cta(im, 68, 1318, W - 68, 1410, "SHOP THE SERIES ON AMAZON NOW", load_font("Montserrat-ExtraBold.ttf", 29), (244, 194, 62), (12, 12, 16), (255, 255, 255))
-    dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1428), "UNSEALED ARCHIVES PRESS  |  AVAILABLE ON AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(185, 190, 204, 220), anchor="mt")
-
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
-
-
-# ==============================================================================
-# STYLE 3: DARK ACADEMIA BOOK 2 STUDIO SHOOT ROTATION (6 UNIQUE SCENES — AMAZON KDP)
-# ==============================================================================
-def render_style_3_studio_b2(dossier, out_jpg, scene_idx=0):
-    scene_file = B2_STUDIO_SCENES[scene_idx % len(B2_STUDIO_SCENES)]
-    bg = load_cover_crop(os.path.join(ASSET_DIR, scene_file), W, H, y_bias=0.50)
-    bg = blend_studio_zones(bg, top_solid=0.22, top_fade=0.38, bot_fade=0.79, bot_solid=0.88, bg_rgb=(10, 11, 15))
-    im = bg.convert("RGBA")
-    dr = ImageDraw.Draw(im)
-
-    dr.line([(48, 42), (W - 48, 42)], fill=(244, 194, 62, 155), width=2)
-    dr.line([(48, H - 42), (W - 48, H - 42)], fill=(244, 194, 62, 155), width=2)
-
-    yr = clean_year(dossier.get("year"))
-    dr.text((54, 60), "HISTORY UNSEALED  |  COLLECTOR'S ARCHIVE", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 250))
-    dr.text((W - 54, 60), f"CHAPTER {dossier['num']} // {yr}", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(228, 232, 240, 225), anchor="ra")
-
-    f_t, lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 48, 32, W - 144, max_lines=3)
-    code_up = clean_code(dossier["code"]).upper()
-    f_c, _ = fit_headline(dr, code_up, "PlayfairDisplay-Black.ttf", 42, 28, W - 144, max_lines=1)
-
-    total_h = len(lines) * int(f_t.size * 1.18) + int(f_c.size * 1.35) + 10
-    dr.rectangle([54, 108, 66, 108 + total_h], fill=(244, 194, 62, 255))
-    yc = 104
+    headline = dossier["title"]
+    f_h, lines = wrap_lines(dr, headline, "PlayfairDisplay-Black.ttf", 118, 74, W - 2 * M, max_lines=2)
+    yc = 304
     for ln in lines:
-        draw_shadow_text(dr, (88, yc), ln, f_t, (255, 255, 255, 255))
-        yc += int(f_t.size * 1.18)
-    draw_shadow_text(dr, (88, yc + 4), code_up, f_c, (246, 200, 66, 255))
+        dr.text((M, yc), ln, font=f_h, fill=ink)
+        yc += int(f_h.size * 1.14)
 
-    dr.text((W // 2, 1276), "86 FULL-COLOR PAGES  |  25 HIDDEN TURNING POINTS  |  8.5x11 PAPERBACK", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
-    draw_luxury_cta(im, 64, 1320, W - 64, 1412, "GET IT ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 30), (244, 194, 62), (12, 12, 16), (255, 255, 255))
+    # Subtle accent underline bar + deck subtitle
+    dr.rectangle([M, yc + 22, M + 190, yc + 34], fill=(*accent, 255))
+    f_deck = load_font("Montserrat-SemiBold.ttf", 38)
+    sub_clean = str(dossier.get("subtitle") or meta["subtitle_short"]).strip()
+    _, sub_lines = wrap_lines(dr, sub_clean, "Montserrat-SemiBold.ttf", 38, 32, W - 2 * M, max_lines=2)
+    ys = yc + 62
+    for sl in sub_lines:
+        dr.text((M, ys), sl, font=f_deck, fill=muted)
+        ys += 50
+
+    # Museum Display Plinth Area (clean tonal recessed gallery frame)
+    stage_y0 = 760
+    stage_y1 = 2230
+    dr.rectangle([M, stage_y0, W - M, stage_y1], fill=(231, 223, 209, 255), outline=hairline, width=3)
+
+    # Tucked tilted interior archival spread card behind the book cover (depth!)
+    spread = load_book_spread(book_key)
+    sp_w = 1040
+    sp_h = int(round(sp_w * spread.height / max(1, spread.width)))
+    sp_im = spread.resize((sp_w, sp_h), Image.Resampling.LANCZOS).convert("RGBA")
+    sp_pad = Image.new("RGBA", (sp_w + 28, sp_h + 28), (252, 249, 242, 255))
+    sp_pad.paste(sp_im, (14, 14))
+    sp_rot = sp_pad.rotate(-6.5, expand=True, resample=Image.Resampling.BICUBIC)
+    paste_layered_shadow(im, sp_rot, (W - M - sp_rot.width - 44, stage_y0 + 185), ambient_blur=42, key_off=(16, 28), opacity=115)
+
+    # Hero Floating Kindle Book Cover (front-left sculptural focus!)
+    bk_obj = make_editorial_book_object(book_key, target_h=1260, angle=2.0, border_rgb=(176, 142, 74))
+    paste_layered_shadow(im, bk_obj, (M + 105, stage_y0 + 95), ambient_blur=64, key_off=(28, 44), key_blur=30, opacity=175)
+
+    # Crisp corner gallery caption inside plinth
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1428), "PAPERBACK $22.99  |  KINDLE EDITION $8.99  •  AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 200, 214, 220), anchor="mt")
+    dr.text((W - M - 46, stage_y1 - 68), "86 FULL-COLOR PLATES  •  8.5×11 LAYOUT", font=load_font("IBMPlexMono-Bold.ttf", 28), fill=muted, anchor="ra")
 
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
+    # 3-Column Swiss Spec Strip below plinth
+    spec_y0 = 2300
+    spec_y1 = 2500
+    dr.line([(M, spec_y0), (W - M, spec_y0)], fill=ink, width=4)
+    dr.line([(M, spec_y1), (W - M, spec_y1)], fill=hairline, width=3)
+    col_w = (W - 2 * M) // 3
+    specs = [
+        ("EDITION", "KINDLE & KU"),
+        ("ARCHIVE", "25 FILES / 86P"),
+        ("PRICE", "$8.99 OR $0 KU"),
+    ]
+    f_lbl = load_font("IBMPlexMono-Regular.ttf", 26)
+    f_val = load_font("Montserrat-ExtraBold.ttf", 40)
+    for ci, (lbl, val) in enumerate(specs):
+        cx = M + ci * col_w
+        if ci > 0:
+            dr.line([(cx, spec_y0 + 26), (cx, spec_y1 - 26)], fill=hairline, width=3)
+        dr.text((cx + 28, spec_y0 + 38), lbl, font=f_lbl, fill=muted)
+        dr.text((cx + 28, spec_y0 + 88), val, font=f_val, fill=(*accent, 255) if ci == 2 else ink)
+
+    # Architectural Matte-Obsidian Behance CTA Bar
+    cta_y0, cta_y1 = 2580, 2768
+    dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=ink)
+    dr.text((M + 76, (cta_y0 + cta_y1) // 2), "READ NOW ON AMAZON KINDLE", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(250, 246, 238, 255), anchor="lm")
+    # Gold arrow badge on right
+    dr.rounded_rectangle([W - M - 310, cta_y0 + 28, W - M - 32, cta_y1 - 28], radius=14, fill=(*meta["gold_bright"], 255))
+    dr.text((W - M - 171, (cta_y0 + cta_y1) // 2), "GET IT →", font=load_font("Montserrat-ExtraBold.ttf", 42), fill=ink, anchor="mm")
+
+    # Minimalist Behance footer signature
+    dr.text((W // 2, 2838), f"{meta['title_short']}  •  FREE WITH KINDLE UNLIMITED", font=f_mono_md, fill=muted, anchor="ma")
+    return save_behance_500dpi_pin(im, out_jpg)
 
 
 # ==============================================================================
-# STYLE 4: V4 UPGRADED A24 MAGAZINE COVER + FLOATING 3D BOOK COVER!
+# STYLE 2: BEHANCE OBSIDIAN MONOLITH (Dark Architectural Spotlight Exhibition!)
 # ==============================================================================
-def render_style_4_viral_a24(dossier, out_jpg):
-    is_b1 = (dossier["book"] == "book1")
-    accent = (228, 30, 34) if is_b1 else (244, 194, 62)
-    btn_txt = (255, 255, 255) if is_b1 else (12, 12, 16)
-    book_lbl = "THE DECLASSIFIED VAULT" if is_b1 else "HISTORY UNSEALED"
+def render_behance_obsidian_monolith(dossier: dict, book_key: str, out_jpg: str) -> str:
+    W, H = 2000, 3000
+    meta = BOOK_META[book_key]
+    accent = meta["accent"]
+    gold = meta["gold_bright"]
 
-    photo_p = os.path.join(BASE_DIR, dossier["photo"])
-    hero = load_cover_crop(photo_p, W, int(H * 0.78), y_bias=0.25)
-    hero = to_silver_mono(hero) if is_b1 else to_cinema_gold(hero)
-    hero = add_grain(hero, sigma=5.8, seed=sum(ord(c) for c in dossier["slug"]) + 1962)
+    # Rich deep obsidian backdrop with volumetric warm gallery spotlight behind book!
+    yy, xx = np.mgrid[0:H, 0:W]
+    dx = (xx - W * 0.50) / (W * 0.44)
+    dy = (yy - H * 0.50) / (H * 0.30)
+    rad = np.exp(-(dx * dx + dy * dy) * 1.45)
 
-    canvas = Image.new("RGB", (W, H), (10, 11, 14))
-    canvas.paste(hero, (0, 0))
-    arr = np.array(canvas, dtype=np.float32)
-    ys = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None, None]
-    top_sh = np.clip((0.16 - ys) / 0.16, 0.0, 1.0) * 0.65
-    bot_sh = np.clip((ys - 0.44) / 0.28, 0.0, 1.0)
-    keep = np.clip(1.0 - top_sh, 0.26, 1.0) * (1.0 - bot_sh)
-    bg = np.array([10.0, 11.0, 14.0], dtype=np.float32)[None, None, :]
-    canvas = Image.fromarray(np.clip(arr * keep + bg * (1.0 - keep), 0, 255).astype(np.uint8), mode="RGB")
-
-    im = canvas.convert("RGBA")
+    arr = np.zeros((H, W, 3), dtype=np.float32)
+    if book_key == "book1":
+        arr[:, :, 0] = 10 + rad * 76
+        arr[:, :, 1] = 12 + rad * 36
+        arr[:, :, 2] = 18 + rad * 28
+    else:
+        arr[:, :, 0] = 10 + rad * 74
+        arr[:, :, 1] = 12 + rad * 58
+        arr[:, :, 2] = 16 + rad * 26
+    bg = add_subtle_paper_grain(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB"), strength=4.2)
+    im = bg.convert("RGBA")
     dr = ImageDraw.Draw(im)
 
-    dr.rectangle([36, 36, W - 36, H - 36], outline=(244, 194, 62, 105) if not is_b1 else (255, 255, 255, 90), width=1)
+    M = 110
+    hair = (238, 198, 88, 95)
+    # Architectural hairline outer border + registration marks
+    dr.rectangle([62, 62, W - 62, H - 62], outline=(238, 198, 88, 80), width=3)
+    draw_registration_marks(dr, W, H, 62, (238, 198, 88, 210))
+
+    # Giant ghost watermark dossier number behind book (classic Behance luxury print detail!)
+    wm_txt = f"{str(dossier.get('num', '01')).zfill(2)}"
+    f_wm = load_font("PlayfairDisplay-Black.ttf", 720)
+    wm_ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(wm_ov).text((W // 2, 1320), wm_txt, font=f_wm, fill=(255, 245, 220, 18), anchor="mm")
+    im = Image.alpha_composite(im, wm_ov)
+    dr = ImageDraw.Draw(im)
+
+    # Top Swiss masthead
+    f_mono = load_font("IBMPlexMono-Bold.ttf", 30)
+    dr.text((M, 128), "UNSEALED ARCHIVES PRESS", font=f_mono, fill=(224, 226, 232, 220))
+    dr.text((W - M, 128), f"{meta['vol']} // KINDLE EDITION", font=f_mono, fill=(*gold, 245), anchor="ra")
+    dr.line([(M, 184), (W - M, 184)], fill=hair, width=2)
+
+    # Monumental centered editorial title
     yr = clean_year(dossier.get("year"))
-    dr.text((60, 60), "UNSEALED ARCHIVES PRESS", font=load_font("IBMPlexMono-Bold.ttf", 19), fill=(245, 245, 245, 240))
-    tr_txt = f"FILE #{dossier['num']} // {yr}"
-    f_tr = load_font("IBMPlexMono-Bold.ttf", 18)
-    tw = int(dr.textlength(tr_txt, font=f_tr))
-    dr.rectangle([W - 60 - tw - 22, 54, W - 52, 86], fill=(10, 11, 14, 215))
-    dr.text((W - 64, 70), tr_txt, font=f_tr, fill=(252, 252, 252, 245), anchor="rm")
+    code_up = clean_code(dossier["code"]).upper()
+    dr.text((W // 2, 232), f"{code_up[:34]}  •  {yr}", font=f_mono, fill=(*gold, 235), anchor="ma")
 
-    badge_txt = "TRUE STORY HISTORY TEXTBOOKS LEFT OUT"
-    f_bd = load_font("IBMPlexMono-Bold.ttf", 18)
-    bw = int(dr.textlength(badge_txt, font=f_bd))
-    dr.rectangle([54, 96, 98 + bw + 14, 128], fill=(10, 11, 14, 215))
-    dr.rectangle([62, 104, 78, 120], fill=(*accent, 255))
-    dr.text((92, 112), badge_txt, font=f_bd, fill=(*accent, 255), anchor="lm")
-
-    # Giant A24 Editorial Headline
-    f_h, h_lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 60, 38, W - 120, max_lines=3)
-    yc = 708
-    for ln in h_lines:
-        draw_shadow_text(dr, (60, yc), ln, f_h, (254, 252, 248, 255), sh_off=4)
+    f_h, lines = wrap_lines(dr, dossier["title"], "PlayfairDisplay-Black.ttf", 112, 72, W - 2 * M, max_lines=2)
+    yc = 294
+    for ln in lines:
+        dr.text((W // 2, yc), ln, font=f_h, fill=(252, 249, 242, 255), anchor="ma")
         yc += int(f_h.size * 1.15)
 
+    # Sculptural Centered Hero Book Cover bathed in spotlight
+    bk = make_editorial_book_object(book_key, target_h=1420, angle=0.0, border_rgb=gold)
+    bx = (W - bk.width) // 2
+    by = 695
+    paste_layered_shadow(im, bk, (bx, by), ambient_blur=85, key_off=(0, 56), key_blur=36, opacity=210)
+    dr = ImageDraw.Draw(im)
+
+    # Floating minimalist price/KU pill overlapping bottom edge of cover cleanly
+    pill_w, pill_h = 840, 96
+    px0 = (W - pill_w) // 2
+    py0 = by + bk.height - 46
+    dr.rounded_rectangle([px0, py0, px0 + pill_w, py0 + pill_h], radius=48, fill=(*accent, 255), outline=(*gold, 255), width=4)
+    dr.text((W // 2, py0 + pill_h // 2), "KINDLE $8.99  •  FREE ON KINDLE UNLIMITED", font=load_font("Montserrat-ExtraBold.ttf", 31), fill=(255, 255, 255, 255), anchor="mm")
+
+    # Refined Behance editorial quote / descriptor below book
+    dr.line([(M + 180, 2248), (W - M - 180, 2248)], fill=hair, width=2)
+    dr.text((W // 2, 2292), meta["title_short"], font=load_font("Montserrat-ExtraBold.ttf", 56), fill=(*gold, 255), anchor="ma")
+    dr.text((W // 2, 2374), "86 FULL-COLOR PAGES  •  25 ARCHIVAL PLATES  •  INSTANT KINDLE", font=load_font("IBMPlexMono-Bold.ttf", 30), fill=(214, 218, 228, 230), anchor="ma")
+
+    # Luminous Gold Behance Action Bar
+    cta_y0, cta_y1 = 2486, 2678
+    dr.rounded_rectangle([M + 40, cta_y0, W - M - 40, cta_y1], radius=24, fill=(*gold, 255))
+    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "AVAILABLE NOW ON AMAZON KINDLE  →", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(12, 14, 18, 255), anchor="mm")
+
+    dr.text((W // 2, 2766), "READ ON ANY PHONE, TABLET OR KINDLE APP  •  NO DEVICE REQUIRED", font=load_font("IBMPlexMono-Regular.ttf", 28), fill=(168, 174, 188, 210), anchor="ma")
+    return save_behance_500dpi_pin(im, out_jpg)
+
+
+# ==============================================================================
+# STYLE 3: BEHANCE TACTILE SPLIT (50/50 Film Still + Warm Cream Specimen Card!)
+# ==============================================================================
+def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, scene_idx: int = 0) -> str:
+    W, H = 2000, 3000
+    meta = BOOK_META[book_key]
+    accent = meta["accent"]
+    gold = meta["gold_bright"]
+    ink = (18, 20, 24, 255)
+    muted = (92, 88, 80, 255)
+
+    split_y = 1520
+    # Top 51%: Curated atmospheric Behance photography still
+    scene_file = meta["scenes"][scene_idx % len(meta["scenes"])]
+    scene_path = os.path.join(ASSET_DIR, scene_file)
+    if os.path.exists(scene_path):
+        top_photo = load_cover_crop(scene_path, W, split_y, y_bias=0.45)
+        top_photo = ImageEnhance.Contrast(top_photo).enhance(1.16)
+        top_photo = ImageEnhance.Color(top_photo).enhance(0.92)
+    else:
+        top_photo = Image.new("RGB", (W, split_y), (18, 22, 30))
+
+    # Bottom 49%: Warm tactile museum cream card
+    bot_paper = add_subtle_paper_grain(Image.new("RGB", (W, H - split_y), (245, 239, 228)), strength=4.0)
+
+    canvas_rgb = Image.new("RGB", (W, H))
+    canvas_rgb.paste(top_photo, (0, 0))
+    canvas_rgb.paste(bot_paper, (0, split_y))
+    im = canvas_rgb.convert("RGBA")
+
+    # Cinematic top gradient scrim over upper photo for ultra-clean Swiss headline
+    scrim = np.zeros((split_y, W, 4), dtype=np.uint8)
+    ys = np.linspace(0, 1, split_y)
+    top_a = np.clip((1.0 - ys / 0.55) * 215, 0, 215)
+    bot_a = np.clip(((ys - 0.65) / 0.35) * 180, 0, 180)
+    scrim[:, :, 0] = 8
+    scrim[:, :, 1] = 10
+    scrim[:, :, 2] = 16
+    scrim[:, :, 3] = np.maximum(top_a, bot_a).astype(np.uint8)[:, None]
+    im.alpha_composite(Image.fromarray(scrim, "RGBA"), (0, 0))
+
+    dr = ImageDraw.Draw(im)
+    M = 112
+    f_mono = load_font("IBMPlexMono-Bold.ttf", 30)
+    yr = clean_year(dossier.get("year"))
     code_up = clean_code(dossier["code"]).upper()
-    f_c, _ = fit_headline(dr, code_up, "Montserrat-ExtraBold.ttf", 36, 22, W - 340, max_lines=1)
-    cw = int(dr.textlength(code_up, font=f_c))
-    ry = max(yc + 16, 935)
-    dr.rectangle([60, ry, 60 + cw + 36, ry + 58], fill=(*accent, 255))
-    dr.text((78, ry + 29), code_up, font=f_c, fill=(*btn_txt, 255), anchor="lm")
 
-    # Pull-quote cleanly aligned left of the floating 3D book cover!
-    quote = dossier.get("lead_quote") or dossier.get("subtitle") or ""
-    q_txt = f"\"{trim_words(quote, 138)}\""
-    f_q, q_lines = fit_headline(dr, q_txt, "PlayfairDisplay-Black.ttf", 26, 20, W - 340, max_lines=4)
-    qy = ry + 78
-    for ql in q_lines:
-        dr.text((62, qy), ql, font=f_q, fill=(238, 220, 172, 246))
-        qy += int(f_q.size * 1.32)
+    # Top editorial masthead on photo
+    dr.rounded_rectangle([M, 108, M + 455, 174], radius=8, fill=(*accent, 250))
+    dr.text((M + 227, 141), f"{meta['vol']}  •  AMAZON KINDLE", font=f_mono, fill=(255, 255, 255, 255), anchor="mm")
+    dr.text((W - M, 141), f"ARCHIVE #{str(dossier.get('num', '01')).zfill(2)} // {yr}", font=f_mono, fill=(242, 238, 228, 240), anchor="rm")
 
-    # Floating 3D Collector Book Cover tucked cleanly on right side!
-    mini_bk = make_floating_book_3d(dossier["book"], target_w=192, angle=4.5, gold_border=True)
-    paste_with_shadow(im, mini_bk, (W - 260, 965), off=(10, 16), blur=22, opacity=185)
+    # Crisp headline in upper safe zone
+    f_h, lines = wrap_lines(dr, dossier["title"], "PlayfairDisplay-Black.ttf", 114, 72, W - 2 * M, max_lines=2)
+    yc = 232
+    for ln in lines:
+        dr.text((M + 4, yc + 6), ln, font=f_h, fill=(0, 0, 0, 180))
+        dr.text((M, yc), ln, font=f_h, fill=(255, 252, 246, 255))
+        yc += int(f_h.size * 1.14)
 
+    # Gold hairline seam divider between photo and paper
+    dr.rectangle([0, split_y - 6, W, split_y + 6], fill=(*gold, 255))
+
+    # SIGNATURE BEHANCE LAYOUT TRICK: Floating Book Cover overlapping the horizontal seam on the left!
+    bk = make_editorial_book_object(book_key, target_h=1180, angle=-2.2, border_rgb=(188, 146, 62))
+    paste_layered_shadow(im, bk, (M + 10, split_y - 310), ambient_blur=64, key_off=(26, 38), opacity=180)
+
+    # Right-column Behance specimen block on cream paper
     dr = ImageDraw.Draw(im)
-    fy = 1286
-    dr.line([(60, fy - 18), (W - 60, fy - 18)], fill=(255, 255, 255, 65), width=1)
-    dr.text((60, fy), f"READ THE FULL DOSSIER INSIDE {book_lbl}", font=load_font("IBMPlexMono-Bold.ttf", 19), fill=(244, 194, 62, 245))
-    draw_luxury_cta(im, 60, fy + 38, W - 60, fy + 126, "READ ALL 25 ILLUSTRATED FILES ON AMAZON", load_font("Montserrat-ExtraBold.ttf", 27), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    rx = M + bk.width + 82
+    max_rw = W - M - rx
+    dr.text((rx, split_y + 78), f"{code_up[:24]}", font=load_font("IBMPlexMono-Bold.ttf", 30), fill=(*accent, 255))
+    f_bt, bt_lines = wrap_lines(dr, meta["title_short"], "Montserrat-ExtraBold.ttf", 62, 42, max_rw, max_lines=2)
+    yb = split_y + 138
+    for ln in bt_lines:
+        dr.text((rx, yb), ln, font=f_bt, fill=ink)
+        yb += int(f_bt.size * 1.15)
 
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
+    dr.line([(rx, yb + 24), (W - M, yb + 24)], fill=(192, 182, 166, 255), width=3)
 
-
-# ==============================================================================
-# STYLE 5: V4 UPGRADED DARK ACADEMIA FLAT-LAY + TILTED POLAROID + 3D MINI BOOK!
-# ==============================================================================
-def render_style_5_lifestyle_quote(dossier, out_jpg, scene_idx=0):
-    bg = fetch_pixabay_backdrop(scene_idx)
-    if bg is None:
-        scene_file = LIFESTYLE_FALLBACK_SCENES[scene_idx % len(LIFESTYLE_FALLBACK_SCENES)]
-        bg = load_cover_crop(os.path.join(ASSET_DIR, scene_file), W, H, y_bias=0.50)
-    bg = ImageEnhance.Brightness(bg).enhance(0.62)
-    bg = blend_studio_zones(bg, top_solid=0.07, top_fade=0.19, bot_fade=0.81, bot_solid=0.90, bg_rgb=(10, 11, 14))
-    im = bg.convert("RGBA")
-    dr = ImageDraw.Draw(im)
-
-    is_b1 = (dossier["book"] == "book1")
-    accent = (228, 34, 38) if is_b1 else (244, 194, 62)
-    btn_txt = (255, 255, 255) if is_b1 else (12, 12, 16)
-    yr = clean_year(dossier.get("year"))
-
-    dr.rectangle([34, 34, W - 34, H - 34], outline=(244, 194, 62, 120), width=1)
-    dr.text((W // 2, 66), "UNSEALED ARCHIVES PRESS  |  DARK ACADEMIA READING LIST", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
-
-    # Build organic -2.2° tilted archival Polaroid evidence print!
-    ph_w, ph_h = 720, 420
-    pol = Image.new("RGBA", (ph_w + 36, ph_h + 84), (242, 237, 226, 255))
-    pdr = ImageDraw.Draw(pol)
-    pdr.rectangle([0, 0, pol.width - 1, pol.height - 1], outline=(196, 188, 174, 255), width=2)
-    ph = load_cover_crop(os.path.join(BASE_DIR, dossier["photo"]), ph_w, ph_h, y_bias=0.28)
-    ph = to_silver_mono(ph) if is_b1 else to_cinema_gold(ph)
-    pol.paste(ph.convert("RGBA"), (18, 18))
-    code_up = clean_code(dossier["code"]).upper()[:30]
-    pdr.text((22, ph_h + 36), f"EXHIBIT #{dossier['num']}  -  {code_up}", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(24, 22, 20, 240))
-    pdr.text((ph_w + 14, ph_h + 36), yr, font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(165, 28, 30, 245), anchor="ra")
-    pol_rot = pol.rotate(-2.2, resample=Image.BICUBIC, expand=True)
-    paste_with_shadow(im, pol_rot, ((W - pol_rot.width) // 2, 114), off=(12, 18), blur=22, opacity=185)
-
-    # Frosted glass editorial quote card below Polaroid
-    card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    cdr = ImageDraw.Draw(card)
-    cdr.rounded_rectangle([72, 686, W - 72, 1226], radius=16, fill=(10, 12, 18, 228), outline=(244, 194, 62, 145), width=2)
-    im.alpha_composite(card)
-    dr = ImageDraw.Draw(im)
-
-    f_h, h_lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 42, 28, W - 210, max_lines=3)
-    yc = 728
-    for ln in h_lines:
-        dr.text((W // 2, yc), ln, font=f_h, fill=(255, 255, 255, 255), anchor="mt")
-        yc += int(f_h.size * 1.18)
-
-    dr.line([(W // 2 - 90, yc + 16), (W // 2 + 90, yc + 16)], fill=(*accent, 255), width=3)
-
-    quote = dossier.get("lead_quote") or dossier.get("subtitle") or ""
-    q_clean = f"\"{trim_words(quote, 145)}\""
-    f_q, q_lines = fit_headline(dr, q_clean, "PlayfairDisplay-Black.ttf", 28, 21, W - 260, max_lines=4)
-    qy = yc + 42
-    for ql in q_lines:
-        dr.text((W // 2 - 20, qy), ql, font=f_q, fill=(242, 212, 128, 248), anchor="mt")
-        qy += int(f_q.size * 1.32)
-
-    dr.text((104, 1180), "FROM THE UNSEALED ARCHIVES COLLECTOR SERIES", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(195, 202, 216, 235))
-
-    # Floating mini 3D book badge tucked neatly on bottom-right corner of quote card
-    mini_bk = make_floating_book_3d(dossier["book"], target_w=146, angle=5.5, gold_border=True)
-    paste_with_shadow(im, mini_bk, (W - 224, 1018), off=(8, 12), blur=18, opacity=185)
-
-    draw_luxury_cta(im, 72, 1282, W - 72, 1378, "ORDER ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 29), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
-    dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1400), "86 FULL-COLOR PAGES  |  PAPERBACK $22.99  |  KINDLE $8.99", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(215, 220, 232, 230), anchor="mt")
-
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
-
-
-# ==============================================================================
-# STYLE 6: RAINY MIDNIGHT TABLET & KINDLE READING LIFESTYLE SHOOT (AMAZON KINDLE TRUST!)
-# ==============================================================================
-def render_style_6_ipad_lifestyle(dossier, out_jpg):
-    bg = load_cover_crop(os.path.join(ASSET_DIR, "hero_inside_tablet.jpg"), W, H, y_bias=0.50)
-    bg = blend_studio_zones(bg, top_solid=0.26, top_fade=0.36, bot_fade=0.80, bot_solid=0.87, bg_rgb=(10, 11, 15))
-    im = bg.convert("RGBA")
-    dr = ImageDraw.Draw(im)
-
-    is_b1 = (dossier["book"] == "book1")
-    accent = (228, 34, 38) if is_b1 else (244, 194, 62)
-    btn_txt = (255, 255, 255) if is_b1 else (12, 12, 16)
-    yr = clean_year(dossier.get("year"))
-
-    dr.rectangle([34, 34, W - 34, H - 34], outline=(244, 194, 62, 115), width=1)
-    dr.text((W // 2, 58), "ILLUSTRATED KINDLE & 8.5x11 PAPERBACK  |  AVAILABLE ON AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
-
-    f_h, h_lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 50, 32, W - 120, max_lines=3)
-    yc = 104
-    for ln in h_lines:
-        draw_shadow_text(dr, (W // 2, yc), ln, f_h, (255, 255, 255, 255), anchor="mt")
-        yc += int(f_h.size * 1.18)
-
-    code_up = clean_code(dossier["code"]).upper()[:32]
-    dr.text((W // 2, min(yc + 10, 316)), f"INSIDE THE ARCHIVE: {code_up} ({yr}) + 24 MORE FILES", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 250), anchor="mt")
-
-    dr.text((W // 2, 1264), "87 ILLUSTRATED PAGES  |  REAL ARCHIVAL PHOTOS  |  ZERO FLUFF", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(230, 234, 244, 240), anchor="mt")
-    draw_luxury_cta(im, 68, 1308, W - 68, 1404, "GET KINDLE ($8.99) OR PAPERBACK ($22.99)", load_font("Montserrat-ExtraBold.ttf", 28), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
-    dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1424), "UNSEALED ARCHIVES PRESS  |  EXCLUSIVE ON AMAZON & KINDLE UNLIMITED", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(188, 194, 208, 225), anchor="mt")
-
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
-
-
-# ==============================================================================
-# STYLE 7 (V4 NEW!): LIVE ESRI SATELLITE RECON DOSSIER + POLAROID + 3D BOOK!
-# ==============================================================================
-def render_style_7_satellite_recon(dossier, out_jpg):
-    sat_bg, lat, lon = fetch_esri_satellite_map(dossier, W, H)
-    sat_bg = blend_studio_zones(sat_bg, top_solid=0.18, top_fade=0.35, bot_fade=0.72, bot_solid=0.84, bg_rgb=(8, 12, 18))
-    im = sat_bg.convert("RGBA")
-    dr = ImageDraw.Draw(im)
-
-    is_b1 = (dossier["book"] == "book1")
-    accent = (232, 38, 42) if is_b1 else (244, 194, 62)
-    btn_txt = (255, 255, 255) if is_b1 else (12, 12, 16)
-    yr = clean_year(dossier.get("year"))
-    lat_s = f"{abs(lat):.2f}{'N' if lat >= 0 else 'S'}"
-    lon_s = f"{abs(lon):.2f}{'E' if lon >= 0 else 'W'}"
-
-    # Subtle tactical grid overlay across satellite region
-    for gx in range(100, W, 160):
-        dr.line([(gx, 340), (gx, 1120)], fill=(180, 210, 240, 28), width=1)
-    for gy in range(380, 1120, 160):
-        dr.line([(40, gy), (W - 40, gy)], fill=(180, 210, 240, 28), width=1)
-
-    # Outer intelligence HUD frame + corner brackets
-    dr.rectangle([34, 34, W - 34, H - 34], outline=(*accent, 150), width=1)
-    dr.rectangle([58, 58, 72, 72], fill=(*accent, 255))
-    dr.text((86, 56), f"SATELLITE RECON  //  {lat_s}  {lon_s}", font=load_font("IBMPlexMono-Bold.ttf", 19), fill=(*accent, 255))
-    dr.text((W - 58, 56), f"ARCHIVE #{dossier['num']} // {yr}", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(224, 232, 242, 235), anchor="ra")
-
-    # Crisp headline
-    f_h, h_lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 52, 34, W - 116, max_lines=3)
-    yc = 104
-    for ln in h_lines:
-        draw_shadow_text(dr, (58, yc), ln, f_h, (255, 255, 255, 255), sh_off=4)
-        yc += int(f_h.size * 1.18)
-
-    code_up = clean_code(dossier["code"]).upper()
-    f_c, _ = fit_headline(dr, code_up, "IBMPlexMono-Bold.ttf", 22, 16, W - 160, max_lines=1)
-    cw = int(dr.textlength(code_up, font=f_c))
-    ry = min(yc + 10, 316)
-    dr.rectangle([58, ry, 58 + cw + 30, ry + 40], fill=(*accent, 255))
-    dr.text((73, ry + 20), code_up, font=f_c, fill=(*btn_txt, 255), anchor="lm")
-
-    # Tactical concentric satellite reticle in upper-left recon zone
-    rx, ry_c = 250, 565
-    dr.ellipse([rx - 108, ry_c - 108, rx + 108, ry_c + 108], outline=(*accent, 185), width=2)
-    dr.ellipse([rx - 62, ry_c - 62, rx + 62, ry_c + 62], outline=(244, 194, 62, 165), width=2)
-    dr.ellipse([rx - 10, ry_c - 10, rx + 10, ry_c + 10], fill=(*accent, 255))
-    dr.line([(rx - 135, ry_c), (rx - 22, ry_c)], fill=(*accent, 210), width=2)
-    dr.line([(rx + 22, ry_c), (rx + 135, ry_c)], fill=(*accent, 210), width=2)
-    dr.line([(rx, ry_c - 135), (rx, ry_c - 22)], fill=(*accent, 210), width=2)
-    dr.line([(rx, ry_c + 22), (rx, ry_c + 135)], fill=(*accent, 210), width=2)
-    dr.text((rx, ry_c + 124), f"TARGET LOCK: {lat_s} {lon_s}", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(244, 194, 62, 245), anchor="mt")
-
-    # Tilted archival evidence Polaroid overlapping right recon field!
-    pw, ph = 520, 355
-    pol = Image.new("RGBA", (pw + 28, ph + 68), (242, 237, 226, 255))
-    pdr = ImageDraw.Draw(pol)
-    pdr.rectangle([0, 0, pol.width - 1, pol.height - 1], outline=(196, 188, 174, 255), width=2)
-    ev = load_cover_crop(os.path.join(BASE_DIR, dossier["photo"]), pw, ph, y_bias=0.25)
-    ev = to_silver_mono(ev) if is_b1 else to_cinema_gold(ev)
-    pol.paste(ev.convert("RGBA"), (14, 14))
-    pdr.text((18, ph + 28), f"FIELD EVIDENCE // {yr}", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(26, 24, 22, 240))
-    pol_r = pol.rotate(3.4, resample=Image.BICUBIC, expand=True)
-    paste_with_shadow(im, pol_r, (W - pol_r.width - 42, 465), off=(12, 18), blur=22, opacity=195)
-
-    # Floating 3D Collector Book Cover bottom-left above footer!
-    mini_bk = make_floating_book_3d(dossier["book"], target_w=230, angle=-4.5, gold_border=True)
-    paste_with_shadow(im, mini_bk, (68, 780), off=(12, 18), blur=24, opacity=195)
-
-    # Right-aligned concise dossier summary beside 3D book
-    dr = ImageDraw.Draw(im)
-    quote = dossier.get("subtitle") or dossier.get("lead_quote") or ""
-    f_q, q_lines = fit_headline(dr, trim_words(quote, 132), "PlayfairDisplay-Black.ttf", 27, 20, W - 400, max_lines=4)
-    qy = 945
-    for ql in q_lines:
-        draw_shadow_text(dr, (356, qy), ql, f_q, (242, 232, 210, 248), sh_off=2)
-        qy += int(f_q.size * 1.32)
-
-    dr.text((W // 2, 1262), "25 REAL ARCHIVAL FILES  |  MAPS, TIMELINES & PLATES  |  FULL COLOR", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
-    draw_luxury_cta(im, 64, 1306, W - 64, 1404, "GET THE COLLECTOR'S EDITION ON AMAZON", load_font("Montserrat-ExtraBold.ttf", 29), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
-    dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1424), "8.5x11 FULL-COLOR PAPERBACK ($22.99) & KINDLE ($8.99)", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 202, 216, 225), anchor="mt")
-
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
-
-
-# ==============================================================================
-# STYLE 8 (V4 NEW!): REAL INSIDE-THE-BOOK SPREAD SHOWCASE (BUYER PROOF!)
-# ==============================================================================
-def render_style_8_inside_spread(dossier, out_jpg):
-    is_b1 = (dossier["book"] == "book1")
-    accent = (228, 34, 38) if is_b1 else (244, 194, 62)
-    btn_txt = (255, 255, 255) if is_b1 else (12, 12, 16)
-    book_lbl = "THE DECLASSIFIED VAULT" if is_b1 else "HISTORY UNSEALED"
-    spread_file = "book1_spread.jpg" if is_b1 else "book2_spread.jpg"
-    bg_scene = "scene_cia_desk.jpg" if is_b1 else "scene_museum_archive.jpg"
-
-    bg = load_cover_crop(os.path.join(ASSET_DIR, bg_scene), W, H, y_bias=0.50)
-    bg = ImageEnhance.Brightness(bg).enhance(0.54)
-    bg = blend_studio_zones(bg, top_solid=0.20, top_fade=0.35, bot_fade=0.78, bot_solid=0.88, bg_rgb=(10, 11, 15))
-    im = bg.convert("RGBA")
-    dr = ImageDraw.Draw(im)
-
-    dr.rectangle([34, 34, W - 34, H - 34], outline=(244, 194, 62, 130), width=2)
-    yr = clean_year(dossier.get("year"))
-    dr.text((W // 2, 62), f"LOOK INSIDE  |  {book_lbl} (87 ILLUSTRATED PAGES)", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 250), anchor="mt")
-
-    f_h, h_lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 50, 32, W - 120, max_lines=3)
-    yc = 108
-    for ln in h_lines:
-        draw_shadow_text(dr, (W // 2, yc), ln, f_h, (255, 255, 255, 255), anchor="mt", sh_off=4)
-        yc += int(f_h.size * 1.18)
-
-    code_up = clean_code(dossier["code"]).upper()[:34]
-    dr.text((W // 2, min(yc + 10, 316)), f"FEATURING {code_up} ({yr}) + 24 MORE REAL ARCHIVES", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(224, 228, 238, 238), anchor="mt")
-
-    # Frame the real high-res interior spread inside a tactile collector book rim with subtle spine shadow!
-    sp_path = os.path.join(ASSET_DIR, spread_file)
-    sp_raw = Image.open(sp_path).convert("RGB")
-    sp_w = 886
-    sp_h = int(sp_raw.height * (sp_w / float(sp_raw.width)))
-    sp_img = sp_raw.resize((sp_w, sp_h), Image.LANCZOS)
-
-    # Add realistic center spine shadow down the middle of the 2-page spread
-    arr = np.array(sp_img, dtype=np.float32)
-    mid = sp_w // 2
-    gw = 36
-    x = np.linspace(-1.0, 1.0, gw * 2)
-    shade = 1.0 - 0.34 * np.exp(-((x * 2.6) ** 2))
-    arr[:, mid - gw : mid + gw, :] *= shade[None, :, None]
-    sp_img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
-
-    frame = Image.new("RGBA", (sp_w + 24, sp_h + 24), (24, 22, 20, 255))
-    fdr = ImageDraw.Draw(frame)
-    fdr.rectangle([0, 0, frame.width - 1, frame.height - 1], outline=(244, 194, 62, 195), width=2)
-    frame.paste(sp_img.convert("RGBA"), (12, 12))
-    frame_rot = frame.rotate(-1.2, resample=Image.BICUBIC, expand=True)
-    paste_with_shadow(im, frame_rot, ((W - frame_rot.width) // 2, 415), off=(14, 22), blur=28, opacity=195)
-
-    # Floating 3D Collector Book Cover tucked cleanly at lower-left overlapping the spread!
-    mini_bk = make_floating_book_3d(dossier["book"], target_w=224, angle=-5.0, gold_border=True)
-    paste_with_shadow(im, mini_bk, (58, 845), off=(12, 16), blur=22, opacity=195)
-
-    # Right editorial callout specs beside the 3D cover
-    dr = ImageDraw.Draw(im)
-    specs = [
+    # Minimalist Behance spec checklist beside book cover
+    bullets = [
         "86 Full-Color Illustrated Pages",
-        "Verified Archival Photos & Maps",
-        "Amazon Paperback & Kindle Edition",
+        "25 Verified Archival Dossiers",
+        "Kindle $8.99  •  Free on KU",
+        "Read on Phone, iPad or Kindle",
     ]
-    sy = 1042
-    f_sp = load_font("Montserrat-Bold.ttf", 24)
-    for sp_line in specs:
-        dr.polygon([(334, sy + 10), (341, sy + 17), (334, sy + 24), (327, sy + 17)], fill=(244, 194, 62, 255))
-        draw_shadow_text(dr, (356, sy + 2), sp_line, f_sp, (248, 246, 240, 255), sh_off=2)
-        sy += 44
+    f_bul = load_font("Montserrat-SemiBold.ttf", 34)
+    ybul = yb + 64
+    for btxt in bullets:
+        dr.rectangle([rx, ybul + 14, rx + 18, ybul + 32], fill=(*accent, 255))
+        dr.text((rx + 36, ybul), btxt, font=f_bul, fill=ink)
+        ybul += 76
 
-    draw_luxury_cta(im, 64, 1296, W - 64, 1396, "GET IT ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 27), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    # Full-width Architectural Matte-Black CTA Bar at bottom
+    cta_y0, cta_y1 = 2546, 2742
+    dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=ink)
+    dr.text((M + 72, (cta_y0 + cta_y1) // 2), "GET THE KINDLE EDITION ON AMAZON", font=load_font("Montserrat-ExtraBold.ttf", 46), fill=(252, 248, 240, 255), anchor="lm")
+    dr.rounded_rectangle([W - M - 290, cta_y0 + 30, W - M - 30, cta_y1 - 30], radius=14, fill=(*gold, 255))
+    dr.text((W - M - 160, (cta_y0 + cta_y1) // 2), "$8.99 →", font=load_font("Montserrat-ExtraBold.ttf", 44), fill=ink, anchor="mm")
+
+    dr.text((W // 2, 2820), "UNSEALED ARCHIVES PRESS  •  FREE WITH KINDLE UNLIMITED", font=f_mono, fill=muted, anchor="ma")
+    return save_behance_500dpi_pin(im, out_jpg)
+
+
+# ==============================================================================
+# STYLE 4: BEHANCE EDITORIAL DOSSIER (Inside-the-Book Archival Proof Showcase!)
+# ==============================================================================
+def render_behance_editorial_dossier(dossier: dict, book_key: str, out_jpg: str) -> str:
+    W, H = 2000, 3000
+    meta = BOOK_META[book_key]
+    accent = meta["accent"]
+    gold = meta["gold_bright"]
+
+    bg = add_subtle_paper_grain(Image.new("RGB", (W, H), (20, 23, 30)), strength=4.5)
+    im = bg.convert("RGBA")
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1418), "UNSEALED ARCHIVES PRESS  |  AVAILABLE ON AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 202, 216, 225), anchor="mt")
 
-    im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
-    return out_jpg
+    M = 108
+    hair = (255, 255, 255, 42)
+    draw_registration_marks(dr, W, H, 54, (238, 198, 88, 195))
+
+    # Top Behance Neo-Editorial Header with Oversized Index Number
+    f_mono = load_font("IBMPlexMono-Bold.ttf", 30)
+    dr.text((M, 108), "INSIDE THE ILLUSTRATED EDITION", font=f_mono, fill=(*gold, 245))
+    dr.text((W - M, 108), "AMAZON KINDLE  //  $8.99", font=f_mono, fill=(224, 228, 236, 225), anchor="ra")
+    dr.line([(M, 166), (W - M, 166)], fill=hair, width=3)
+
+    # Big editorial numeral on left + stacked title on right
+    yr = clean_year(dossier.get("year"))
+    f_num = load_font("PlayfairDisplay-Black.ttf", 215)
+    dr.text((M, 185), f"{str(dossier.get('num', '01')).zfill(2)}", font=f_num, fill=(*accent, 255))
+    tx = M + 310
+    dr.text((tx, 214), f"{clean_code(dossier['code']).upper()[:30]}  •  {yr}", font=f_mono, fill=(*gold, 235))
+    f_h, lines = wrap_lines(dr, dossier["title"], "Montserrat-ExtraBold.ttf", 84, 54, W - M - tx, max_lines=2)
+    yc = 268
+    for ln in lines:
+        dr.text((tx, yc), ln, font=f_h, fill=(252, 250, 246, 255))
+        yc += int(f_h.size * 1.15)
+
+    # Ivory Museum Specimen Card housing REAL inside-the-book spread!
+    card_y0, card_y1 = 550, 2160
+    dr.rounded_rectangle([M, card_y0, W - M, card_y1], radius=26, fill=(244, 238, 226, 255))
+    # Header bar inside specimen card
+    dr.text((M + 52, card_y0 + 44), f"ACTUAL INTERIOR SPREAD  //  {meta['title_short']}", font=load_font("IBMPlexMono-Bold.ttf", 28), fill=(94, 88, 78, 255))
+    dr.line([(M + 52, card_y0 + 96), (W - M - 52, card_y0 + 96)], fill=(198, 188, 172, 255), width=3)
+
+    # Place real full-color spread prominently inside the specimen card
+    spread = load_book_spread(book_key)
+    sp_w = W - 2 * M - 104
+    sp_h = int(round(sp_w * spread.height / max(1, spread.width)))
+    sp_h = min(sp_h, 1140)
+    sp_im = load_cover_crop(os.path.join(ASSET_DIR, meta["spread_file"]), sp_w, sp_h)
+    sp_rgba = sp_im.convert("RGBA")
+    ImageDraw.Draw(sp_rgba).rectangle([0, 0, sp_w - 1, sp_h - 1], outline=(165, 155, 140, 220), width=4)
+    paste_layered_shadow(im, sp_rgba, (M + 52, card_y0 + 132), ambient_blur=36, key_off=(10, 18), opacity=110)
+
+    # Floating Kindle Book Cover tucked stylishly at lower-left overlapping the specimen card!
+    bk = make_editorial_book_object(book_key, target_h=800, angle=-3.5, border_rgb=gold)
+    paste_layered_shadow(im, bk, (M + 42, card_y1 - 635), ambient_blur=56, key_off=(22, 34), opacity=185)
+
+    # Editorial callout specs beside floating book cover inside cream card
+    dr = ImageDraw.Draw(im)
+    sx = M + bk.width + 95
+    sy = card_y1 - 385
+    dr.text((sx, sy), "86 FULL-COLOR PAGES", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(18, 20, 24, 255))
+    dr.text((sx, sy + 68), "25 ARCHIVAL PLATES & MAPS", font=load_font("Montserrat-Bold.ttf", 36), fill=(*accent, 255))
+    dr.text((sx, sy + 132), "KINDLE $8.99  •  FREE ON KU", font=load_font("IBMPlexMono-Bold.ttf", 34), fill=(72, 68, 60, 255))
+
+    # Bottom luminous CTA strip
+    cta_y0, cta_y1 = 2360, 2566
+    dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=24, fill=(*accent, 255), outline=(*gold, 255), width=4)
+    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "READ ON AMAZON KINDLE NOW  →", font=load_font("Montserrat-ExtraBold.ttf", 50), fill=(255, 255, 255, 255), anchor="mm")
+
+    dr.text((W // 2, 2652), "FREE WITH KINDLE UNLIMITED  •  OR $8.99 INSTANT ACCESS", font=load_font("Montserrat-Bold.ttf", 36), fill=(*gold, 250), anchor="ma")
+    dr.text((W // 2, 2736), f"UNSEALED ARCHIVES PRESS  •  {meta['title_short']}", font=f_mono, fill=(170, 176, 190, 215), anchor="ma")
+    return save_behance_500dpi_pin(im, out_jpg)
 
 
-def load_state():
+# ------------------------------------------------------------------------------
+# STATE, ROTATION, SEO COPY & MAKE #2 DISPATCH
+# ------------------------------------------------------------------------------
+def load_state() -> dict:
     if os.path.exists(STATE_FILE):
         try:
             return json.load(open(STATE_FILE, encoding="utf-8"))
@@ -903,113 +649,92 @@ def load_state():
     return {"run_count": 0, "history": []}
 
 
-def save_state(st):
+def save_state(st: dict) -> None:
     os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(st, f, indent=2, ensure_ascii=False)
 
 
-def build_seo_copy(dossier, target_key, run_idx):
-    tpls = SEO_TEMPLATES[target_key]
+def prune_published(keep: int = 24) -> None:
+    if not os.path.isdir(PUBLISHED_DIR):
+        return
+    files = sorted(
+        [os.path.join(PUBLISHED_DIR, f) for f in os.listdir(PUBLISHED_DIR) if f.endswith(".jpg")],
+        key=os.path.getmtime,
+        reverse=True,
+    )
+    for old in files[keep:]:
+        try:
+            os.remove(old)
+        except Exception:
+            pass
+
+
+def build_seo_copy(dossier: dict, book_key: str, run_idx: int) -> Tuple[str, str, str]:
+    tpls = SEO_TEMPLATES[book_key]
     yr = clean_year(dossier.get("year"))
     code_clean = clean_code(dossier["code"])
     raw_title = tpls[run_idx % len(tpls)].format(year=yr, code=code_clean)
     title = raw_title[:100]
 
-    if target_key == "book1":
+    if book_key == "book1":
         desc = (
             f"{dossier['title']} ({yr}). {dossier['subtitle']} "
             f"Read the complete illustrated dossier + 24 more declassified CIA & KGB operations inside 'The Declassified Vault' "
-            f"(86 full-color 8.5x11 pages — Paperback $22.99 & Kindle $8.99 on Amazon). "
-            f"#ColdWar #CIA #KGB #DeclassifiedFiles #EspionageHistory #HistoryBooks #DarkAcademia #SpyHistory"
+            f"(86 full-color illustrated pages — $8.99 on Amazon Kindle or FREE with Kindle Unlimited). "
+            f"#ColdWar #CIA #KGB #DeclassifiedFiles #HistoryBooks #KindleUnlimited #DarkAcademia #NonfictionBooks"
         )
     else:
         desc = (
             f"{dossier['title']} ({yr}). {dossier['subtitle']} "
-            f"Read the complete illustrated chapter + 24 more forgotten turning points inside 'History Unsealed' "
-            f"(86 full-color 8.5x11 pages — Paperback $22.99 & Kindle $8.99 on Amazon). "
-            f"#HistoryUnsealed #HiddenHistory #WorldHistory #DarkAcademia #HistoryFacts #HistoryBooks #VintageArchive"
+            f"Read the complete illustrated dossier + 24 more forgotten turning points inside 'History Unsealed' "
+            f"(86 full-color illustrated pages — $8.99 on Amazon Kindle or FREE with Kindle Unlimited). "
+            f"#HistoryUnsealed #HiddenHistory #WorldHistory #KindleUnlimited #HistoryBooks #DarkAcademia #ArchivalHistory"
         )
 
-    alt = f"Luxury editorial collector book poster for {code_clean} ({yr}) — {dossier['title']} by Unsealed Archives Press"
+    alt = f"Behance-style luxury editorial book poster for {code_clean} ({yr}) — {dossier['title']} available on Amazon Kindle by Unsealed Archives Press"
     if len(desc) > 500:
         desc = desc[:497].rsplit(" ", 1)[0]
     return title[:100], desc, alt[:500]
 
 
-def pick_slot(bank, run_idx, style_override="", book_override=""):
-    # 15-slot daily rotation across ALL 8 luxury V4 formats — balanced Book 1 & Book 2 Amazon KDP!
+def pick_slot(bank: List[dict], run_idx: int, style_override: str = "", book_override: str = "") -> Tuple[str, str, dict]:
+    # Balanced 50/50 Book 1 & Book 2 across ALL 4 Behance Editorial styles!
     rot = [
-        ("studio_book1_cia_desk",       "book1"),
-        ("satellite_recon_dossier",     "book1"),
-        ("studio_bundle_marble",        "book1"),
-        ("studio_book2_library",        "book2"),
-        ("inside_book_spread_preview",  "book1"),
-        ("dark_academia_flatlay_quote", "book2"),
-        ("viral_a24_magazine",          "book2"),
-        ("studio_ipad_inside_proof",    "book1"),
-        ("studio_book1_cia_desk",       "book1"),
-        ("inside_book_spread_preview",  "book2"),
-        ("studio_bundle_marble",        "book2"),
-        ("satellite_recon_dossier",     "book2"),
-        ("viral_a24_magazine",          "book1"),
-        ("studio_book2_library",        "book2"),
-        ("dark_academia_flatlay_quote", "book1"),
+        ("behance_swiss_gallery",     "book1"),
+        ("behance_obsidian_monolith", "book2"),
+        ("behance_tactile_split",     "book1"),
+        ("behance_editorial_dossier", "book2"),
+        ("behance_obsidian_monolith", "book1"),
+        ("behance_swiss_gallery",     "book2"),
+        ("behance_editorial_dossier", "book1"),
+        ("behance_tactile_split",     "book2"),
     ]
     style, target_key = rot[run_idx % len(rot)]
-    if style_override:
+    if style_override in ("behance_swiss_gallery", "behance_obsidian_monolith", "behance_tactile_split", "behance_editorial_dossier"):
         style = style_override
     if book_override in ("book1", "book2"):
         target_key = book_override
 
-    b1_list = [d for d in bank if d["book"] == "book1"]
-    b2_list = [d for d in bank if d["book"] == "book2"]
-    if target_key == "book1":
-        dossier = b1_list[(run_idx // 3 + run_idx) % len(b1_list)]
-    elif target_key == "book2":
-        dossier = b2_list[(run_idx // 3 + run_idx) % len(b2_list)]
-    else:
-        dossier = bank[run_idx % len(bank)]
+    pool = [d for d in bank if d["book"] == target_key]
+    dossier = pool[(run_idx // 2) % len(pool)]
     return style, target_key, dossier
 
 
-def render_pin(style, dossier, out_jpg, run_idx=0):
-    scene_cycle = run_idx // 2
-    if style == "studio_book1_cia_desk":
-        return render_style_1_studio_b1(dossier, out_jpg, scene_idx=scene_cycle)
-    if style == "studio_bundle_marble":
-        return render_style_2_studio_bundle(dossier, out_jpg, scene_idx=scene_cycle)
-    if style == "studio_book2_library":
-        return render_style_3_studio_b2(dossier, out_jpg, scene_idx=scene_cycle)
-    if style == "viral_a24_magazine":
-        return render_style_4_viral_a24(dossier, out_jpg)
-    if style == "dark_academia_flatlay_quote":
-        return render_style_5_lifestyle_quote(dossier, out_jpg, scene_idx=scene_cycle)
-    if style == "satellite_recon_dossier":
-        return render_style_7_satellite_recon(dossier, out_jpg)
-    if style == "inside_book_spread_preview":
-        return render_style_8_inside_spread(dossier, out_jpg)
-    return render_style_6_ipad_lifestyle(dossier, out_jpg)
+def render_pin(style: str, dossier: dict, book_key: str, out_jpg: str, run_idx: int = 0) -> str:
+    if style == "behance_swiss_gallery":
+        return render_behance_swiss_gallery(dossier, book_key, out_jpg)
+    if style == "behance_obsidian_monolith":
+        return render_behance_obsidian_monolith(dossier, book_key, out_jpg)
+    if style == "behance_tactile_split":
+        return render_behance_tactile_split(dossier, book_key, out_jpg, scene_idx=run_idx // 2)
+    return render_behance_editorial_dossier(dossier, book_key, out_jpg)
 
 
-def prune_published(keep=20):
-    if not os.path.exists(PUBLISHED_DIR):
-        return
-    files = sorted(
-        [f for f in os.listdir(PUBLISHED_DIR) if f.startswith("pin_") and f.endswith(".jpg")],
-        reverse=True,
-    )
-    for old in files[keep:]:
-        try:
-            os.remove(os.path.join(PUBLISHED_DIR, old))
-        except Exception:
-            pass
-
-
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", choices=["generate", "dispatch", "all"], default="all")
-    ap.add_argument("--style", default="", help="Optional style override")
+    ap.add_argument("--style", default="", help="Optional Behance style override")
     ap.add_argument("--book", default="", help="Optional book override: book1, book2")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -1023,15 +748,16 @@ def main():
         style, target_key, dossier = pick_slot(bank, run_idx, args.style, args.book)
         kdp_link = KDP_LINKS.get(target_key, "").strip()
         if not kdp_link:
-            print(f"[PAUSED] Amazon KDP link not yet live for {target_key!r} — skipping pin generation until KDP approval.")
+            print(f"[PAUSED] Amazon KDP link not set for {target_key!r} — skipping.")
             return
+
         ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%S")
         fname = f"pin_{ts}_{dossier['slug']}.jpg"
         os.makedirs(PUBLISHED_DIR, exist_ok=True)
         out_jpg = os.path.join(PUBLISHED_DIR, fname)
 
-        render_pin(style, dossier, out_jpg, run_idx=run_idx)
-        prune_published(keep=20)
+        render_pin(style, dossier, target_key, out_jpg, run_idx=run_idx)
+        prune_published(keep=24)
         title, desc, alt = build_seo_copy(dossier, target_key, run_idx)
 
         repo = os.environ.get("GITHUB_REPOSITORY", "wailbouaicda2525-commits/unsealed-pinterest-autopilot")
@@ -1039,7 +765,7 @@ def main():
         image_url = f"https://raw.githubusercontent.com/{repo}/{branch}/published/{fname}"
 
         payload = {
-            "media_type": "pinterest_whop",  # Make #2 Router Branch #3 filter key (do not rename)
+            "media_type": "pinterest_whop",  # Make #2 Router Branch #3 filter key (do not rename!)
             "image_url": image_url,
             "title": title,
             "description": desc,
@@ -1057,7 +783,7 @@ def main():
         state.setdefault("history", []).append({"ts": ts, "slug": dossier["slug"], "style": style, "target": target_key, "file": fname})
         state["history"] = state["history"][-200:]
         save_state(state)
-        print(f"[GENERATED V4 PIN #{run_idx + 1}] {fname} | style={style} | target={target_key} | title={title}")
+        print(f"[GENERATED V5 BEHANCE PIN #{run_idx + 1}] {fname} | style={style} | book={target_key} | link={kdp_link}", flush=True)
 
     if args.phase in ("dispatch", "all"):
         if not os.path.exists(pending_json):
@@ -1065,7 +791,7 @@ def main():
             return
         payload = json.load(open(pending_json, encoding="utf-8"))
         if not payload.get("link", "").startswith("https://www.amazon.com/"):
-            print("[PAUSED] Skipping dispatch — pending_pin.json has no live Amazon KDP URL yet.")
+            print("[PAUSED] Skipping dispatch — pending_pin.json has no live Amazon KDP URL.")
             return
         if args.dry_run:
             print("[DRY RUN] Skipping Make webhook & Telegram:", json.dumps(payload, indent=2))
@@ -1076,11 +802,11 @@ def main():
             try:
                 r = requests.head(img_url, timeout=12, allow_redirects=True)
                 if r.status_code == 200:
-                    print(f"[CDN OK] {img_url} is live (attempt {attempt})")
+                    print(f"[CDN OK] {img_url} is live (attempt {attempt})", flush=True)
                     break
-                print(f"[CDN WAIT {attempt}/6] HTTP {r.status_code} for {img_url}")
+                print(f"[CDN WAIT {attempt}/6] HTTP {r.status_code} for {img_url}", flush=True)
             except Exception as exc:
-                print(f"[CDN WAIT {attempt}/6] {exc}")
+                print(f"[CDN WAIT {attempt}/6] {exc}", flush=True)
             time.sleep(5)
 
         webhook = os.environ.get("MAKE_DW_WEBHOOK_URL", "").strip()
@@ -1090,13 +816,13 @@ def main():
 
         send_body = {k: v for k, v in payload.items() if k != "local_file"}
         resp = requests.post(webhook, json=send_body, timeout=30)
-        print(f"[MAKE #2 DISPATCH] HTTP {resp.status_code}: {resp.text[:200]}")
+        print(f"[MAKE #2 DISPATCH] HTTP {resp.status_code}: {resp.text[:200]}", flush=True)
         resp.raise_for_status()
 
         tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         tg_cid = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
         if tg_tok and tg_cid and os.path.exists(payload.get("local_file", "")):
-            cap = f"📌 Pinterest Pin V4 Published!\n\n📖 {payload['title']}\n🎨 Style: {payload['style']}\n🔗 {payload['link']}"
+            cap = f"📌 Behance V5 Pinterest Pin LIVE!\n\n📖 {payload['title']}\n🎨 Style: {payload['style']}\n🔗 {payload['link']}"
             try:
                 with open(payload["local_file"], "rb") as pf:
                     requests.post(
@@ -1105,9 +831,9 @@ def main():
                         files={"photo": pf},
                         timeout=25,
                     )
-                print("[TELEGRAM] Preview sent OK!")
+                print("[TELEGRAM] Preview sent OK!", flush=True)
             except Exception as exc:
-                print("[TELEGRAM WARN]", exc)
+                print("[TELEGRAM WARN]", exc, flush=True)
 
 
 if __name__ == "__main__":
