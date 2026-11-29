@@ -29,6 +29,7 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 import requests
+import seo_v10_core
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -671,31 +672,51 @@ def prune_published(keep: int = 24) -> None:
 
 
 def build_seo_copy(dossier: dict, book_key: str, run_idx: int) -> Tuple[str, str, str]:
-    tpls = SEO_TEMPLATES[book_key]
+    """SEO V10 Pinterest Visual Search & OCR-Synced Zero-Duplicate Copy Engine."""
     yr = clean_year(dossier.get("year"))
     code_clean = clean_code(dossier["code"])
-    raw_title = tpls[run_idx % len(tpls)].format(year=yr, code=code_clean)
-    title = raw_title[:100]
+    poster_headline = str(dossier.get("title") or code_clean).strip()
+    meta = BOOK_META[book_key]
 
     if book_key == "book1":
-        desc = (
-            f"{dossier['title']} ({yr}). {dossier['subtitle']} "
-            f"Read the complete illustrated dossier + 24 more declassified CIA & KGB operations inside 'The Declassified Vault' "
-            f"(86 full-color illustrated pages — $8.99 on Amazon Kindle or FREE with Kindle Unlimited). "
-            f"#ColdWar #CIA #KGB #DeclassifiedFiles #HistoryBooks #KindleUnlimited #DarkAcademia #NonfictionBooks"
+        book_name = "The Declassified Vault"
+        seeds = [
+            f"{code_clean} cold war",
+            "cold war cia books",
+            "declassified intelligence history books",
+            "best espionage nonfiction kindle",
+        ]
+        facts = (
+            f"86 full-color illustrated collector pages uncovering {code_clean} ({yr}) "
+            "plus 24 more verified Cold War CIA & KGB espionage operations."
         )
     else:
-        desc = (
-            f"{dossier['title']} ({yr}). {dossier['subtitle']} "
-            f"Read the complete illustrated dossier + 24 more forgotten turning points inside 'History Unsealed' "
-            f"(86 full-color illustrated pages — $8.99 on Amazon Kindle or FREE with Kindle Unlimited). "
-            f"#HistoryUnsealed #HiddenHistory #WorldHistory #KindleUnlimited #HistoryBooks #DarkAcademia #ArchivalHistory"
+        book_name = "History Unsealed"
+        seeds = [
+            f"{code_clean} history",
+            "hidden history books kindle",
+            "forgotten world history nonfiction books",
+            "best illustrated history books amazon",
+        ]
+        facts = (
+            f"86 full-color illustrated collector pages uncovering {code_clean} ({yr}) "
+            "plus 24 forgotten turning points that secretly rewrote American and world history."
         )
 
-    alt = f"Behance-style luxury editorial book poster for {code_clean} ({yr}) — {dossier['title']} available on Amazon Kindle by Unsealed Archives Press"
-    if len(desc) > 500:
-        desc = desc[:497].rsplit(" ", 1)[0]
-    return title[:100], desc, alt[:500]
+    res = seo_v10_core.build_pinterest_v10_copy(
+        book_name=book_name,
+        poster_headline=poster_headline,
+        dossier_code=code_clean,
+        year=yr,
+        price_str="$8.99 on Amazon Kindle (FREE with Kindle Unlimited)",
+        niche="history",
+        niche_seeds=seeds,
+        extra_facts=facts,
+        seed_idx=run_idx,
+        amazon_alias="digital-text",
+    )
+    print(f"[SEO V10 PINTEREST] engine={res['engine']} | mined={res['mined_keywords'][:4]}", flush=True)
+    return str(res["title"])[:100], str(res["description"])[:498], str(res["alt_text"])[:490]
 
 
 def pick_slot(bank: List[dict], run_idx: int, style_override: str = "", book_override: str = "") -> Tuple[str, str, dict]:
