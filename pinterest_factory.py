@@ -107,6 +107,7 @@ def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int 
         try:
             r = requests.post(f"{base}/gradio_api/call{ep}", json={"data": data}, headers=hdrs, timeout=18)
             if r.status_code != 200:
+                print(f'[V6 AI SCENE HTTP {r.status_code}] {label}', flush=True)
                 continue
             eid = r.json().get("event_id")
             if not eid:
@@ -619,7 +620,7 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
 
     split_y = 1520
     # Top 51%: V6 FRESH PIN — Generate bespoke AI historical photograph for THIS exact dossier!
-    ai_scene = generate_fresh_ai_historical_scene(dossier, book_key, width=1024, height=768)
+    ai_scene = generate_fresh_ai_historical_scene(dossier, book_key, width=896, height=640)
     if ai_scene is not None:
         # Center-crop resize to W x split_y
         sr = ai_scene.width / max(1, ai_scene.height)
@@ -814,7 +815,7 @@ def render_behance_cinema_poster(dossier: dict, book_key: str, out_jpg: str, sce
     is_pb = bool(meta.get("has_paperback"))
     is_free = is_free_promo_active(book_key)
 
-    ai_scene = generate_fresh_ai_historical_scene(dossier, book_key, width=768, height=1024)
+    ai_scene = generate_fresh_ai_historical_scene(dossier, book_key, width=640, height=960)
     if ai_scene is not None:
         sr = ai_scene.width / max(1, ai_scene.height)
         dr_r = W / float(H)
@@ -875,7 +876,7 @@ def render_behance_cinema_poster(dossier: dict, book_key: str, out_jpg: str, sce
     # Frosted dark editorial card behind specs for razor-sharp readability over ANY bright or dark AI scene!
     card_ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     cdr = ImageDraw.Draw(card_ov)
-    cdr.rounded_rectangle([rx - 36, 1748, W - M, 2418], radius=24, fill=(10, 12, 18, 205), outline=(*gold, 150), width=3)
+    cdr.rounded_rectangle([rx - 36, 1748, W - M, 2265], radius=24, fill=(10, 12, 18, 208), outline=(*gold, 155), width=3)
     im = Image.alpha_composite(im, card_ov)
     dr = ImageDraw.Draw(im)
     f_bt, bt_lines = wrap_lines(dr, meta["title_short"], "Montserrat-ExtraBold.ttf", 62, 42, max_rw, max_lines=2)
