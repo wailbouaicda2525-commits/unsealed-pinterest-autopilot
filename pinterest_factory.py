@@ -41,7 +41,7 @@ PUBLISHED_DIR = os.path.join(BASE_DIR, "published")
 
 # Live verified Amazon KDP Kindle URLs (Paperback editions link onto same Amazon detail pages once approved!)
 KDP_LINKS = {
-    "book1": "https://www.amazon.com/dp/B0H5BZFQQS",  # The Declassified Vault — $8.99 Kindle / FREE on Kindle Unlimited
+    "book1": "https://www.amazon.com/dp/B0HT8718HT",  # The Declassified Vault — $22.99 Paperback + $8.99 Kindle / FREE on KU (linked on Amazon!)
     "book2": "https://www.amazon.com/dp/B0GYB2WDDW",  # History Unsealed — $8.99 Kindle / FREE on Kindle Unlimited
 }
 
@@ -57,6 +57,7 @@ BOOK_META = {
         "gold": (198, 154, 58),        # Burnished Brass
         "gold_bright": (238, 198, 88), # Spotlight Gold
         "scenes": ['scene_cia_desk.jpg', 'scene_dark_academia.jpg', 'scene_museum_archive.jpg', 'scene_collector_pedestal.jpg', 'scene_editorial_coffee.jpg'],
+        "has_paperback": True,
     },
     "book2": {
         "vol": "VOL. II",
@@ -69,6 +70,7 @@ BOOK_META = {
         "gold": (194, 150, 56),
         "gold_bright": (240, 200, 92),
         "scenes": ['scene_cia_desk.jpg', 'scene_dark_academia.jpg', 'scene_museum_archive.jpg', 'scene_collector_pedestal.jpg', 'scene_editorial_coffee.jpg'],
+        "has_paperback": False,
     },
 }
 
@@ -291,7 +293,8 @@ def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> 
     dr.line([(M, 120), (W - M, 120)], fill=ink, width=4)
     dr.text((M, 146), "UNSEALED ARCHIVES PRESS", font=f_mono_sm, fill=ink)
     dr.text((W // 2, 146), f"{meta['vol']}  //  ILLUSTRATED EDITION", font=f_mono_sm, fill=(*accent, 255), anchor="ma")
-    dr.text((W - M, 146), "AMAZON KINDLE", font=f_mono_sm, fill=ink, anchor="ra")
+    is_pb = bool(meta.get("has_paperback"))
+    dr.text((W - M, 146), "PAPERBACK & KINDLE" if is_pb else "AMAZON KINDLE", font=f_mono_sm, fill=ink, anchor="ra")
     dr.line([(M, 200), (W - M, 200)], fill=hairline, width=3)
 
     # Editorial Dossier Kicker + Monumental Serif Headline
@@ -346,9 +349,9 @@ def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> 
     dr.line([(M, spec_y1), (W - M, spec_y1)], fill=hairline, width=3)
     col_w = (W - 2 * M) // 3
     specs = [
-        ("EDITION", "KINDLE & KU"),
+        ("EDITION", "PAPERBACK & KU" if is_pb else "KINDLE & KU"),
         ("ARCHIVE", "25 FILES / 86P"),
-        ("PRICE", "$8.99 OR $0 KU"),
+        ("PRICE", "$22.99 / $8.99" if is_pb else "$8.99 OR $0 KU"),
     ]
     f_lbl = load_font("IBMPlexMono-Regular.ttf", 26)
     f_val = load_font("Montserrat-ExtraBold.ttf", 40)
@@ -362,7 +365,7 @@ def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> 
     # Architectural Matte-Obsidian Behance CTA Bar
     cta_y0, cta_y1 = 2580, 2768
     dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=ink)
-    dr.text((M + 76, (cta_y0 + cta_y1) // 2), "READ NOW ON AMAZON KINDLE", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(250, 246, 238, 255), anchor="lm")
+    dr.text((M + 76, (cta_y0 + cta_y1) // 2), "SHOP PAPERBACK & KINDLE" if is_pb else "READ NOW ON AMAZON KINDLE", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(250, 246, 238, 255), anchor="lm")
     # Gold arrow badge on right
     dr.rounded_rectangle([W - M - 310, cta_y0 + 28, W - M - 32, cta_y1 - 28], radius=14, fill=(*meta["gold_bright"], 255))
     dr.text((W - M - 171, (cta_y0 + cta_y1) // 2), "GET IT →", font=load_font("Montserrat-ExtraBold.ttf", 42), fill=ink, anchor="mm")
@@ -417,7 +420,9 @@ def render_behance_obsidian_monolith(dossier: dict, book_key: str, out_jpg: str)
     # Top Swiss masthead
     f_mono = load_font("IBMPlexMono-Bold.ttf", 30)
     dr.text((M, 128), "UNSEALED ARCHIVES PRESS", font=f_mono, fill=(224, 226, 232, 220))
-    dr.text((W - M, 128), f"{meta['vol']} // KINDLE EDITION", font=f_mono, fill=(*gold, 245), anchor="ra")
+    is_pb = bool(meta.get("has_paperback"))
+    ed_lbl = "PAPERBACK & KINDLE" if is_pb else "KINDLE EDITION"
+    dr.text((W - M, 128), f"{meta['vol']} // {ed_lbl}", font=f_mono, fill=(*gold, 245), anchor="ra")
     dr.line([(M, 184), (W - M, 184)], fill=hair, width=2)
 
     # Monumental centered editorial title
@@ -443,7 +448,7 @@ def render_behance_obsidian_monolith(dossier: dict, book_key: str, out_jpg: str)
     px0 = (W - pill_w) // 2
     py0 = by + bk.height - 46
     dr.rounded_rectangle([px0, py0, px0 + pill_w, py0 + pill_h], radius=48, fill=(*accent, 255), outline=(*gold, 255), width=4)
-    dr.text((W // 2, py0 + pill_h // 2), "KINDLE $8.99  •  FREE ON KINDLE UNLIMITED", font=load_font("Montserrat-ExtraBold.ttf", 31), fill=(255, 255, 255, 255), anchor="mm")
+    dr.text((W // 2, py0 + pill_h // 2), "PAPERBACK $22.99  •  KINDLE $8.99 / FREE KU" if is_pb else "KINDLE $8.99  •  FREE ON KINDLE UNLIMITED", font=load_font("Montserrat-ExtraBold.ttf", 29 if is_pb else 31), fill=(255, 255, 255, 255), anchor="mm")
 
     # Refined Behance editorial quote / descriptor below book
     dr.line([(M + 180, 2248), (W - M - 180, 2248)], fill=hair, width=2)
@@ -453,7 +458,7 @@ def render_behance_obsidian_monolith(dossier: dict, book_key: str, out_jpg: str)
     # Luminous Gold Behance Action Bar
     cta_y0, cta_y1 = 2486, 2678
     dr.rounded_rectangle([M + 40, cta_y0, W - M - 40, cta_y1], radius=24, fill=(*gold, 255))
-    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "AVAILABLE NOW ON AMAZON KINDLE  →", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(12, 14, 18, 255), anchor="mm")
+    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "OUT NOW ON AMAZON (PB & KINDLE)  →" if is_pb else "AVAILABLE NOW ON AMAZON KINDLE  →", font=load_font("Montserrat-ExtraBold.ttf", 44 if is_pb else 48), fill=(12, 14, 18, 255), anchor="mm")
 
     dr.text((W // 2, 2766), "READ ON ANY PHONE, TABLET OR KINDLE APP  •  NO DEVICE REQUIRED", font=load_font("IBMPlexMono-Regular.ttf", 28), fill=(168, 174, 188, 210), anchor="ma")
     return save_behance_500dpi_pin(im, out_jpg)
@@ -508,7 +513,9 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
 
     # Top editorial masthead on photo
     dr.rounded_rectangle([M, 108, M + 455, 174], radius=8, fill=(*accent, 250))
-    dr.text((M + 227, 141), f"{meta['vol']}  •  AMAZON KINDLE", font=f_mono, fill=(255, 255, 255, 255), anchor="mm")
+    is_pb = bool(meta.get("has_paperback"))
+    b_lbl = "AMAZON BOOK" if is_pb else "AMAZON KINDLE"
+    dr.text((M + 227, 141), f"{meta['vol']}  •  {b_lbl}", font=f_mono, fill=(255, 255, 255, 255), anchor="mm")
     dr.text((W - M, 141), f"ARCHIVE #{str(dossier.get('num', '01')).zfill(2)} // {yr}", font=f_mono, fill=(242, 238, 228, 240), anchor="rm")
 
     # Crisp headline in upper safe zone
@@ -543,8 +550,8 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
     bullets = [
         "86 Full-Color Illustrated Pages",
         "25 Verified Archival Dossiers",
-        "Kindle $8.99  •  Free on KU",
-        "Read on Phone, iPad or Kindle",
+        "Paperback $22.99 • Kindle $8.99" if is_pb else "Kindle $8.99  •  Free on KU",
+        "8.5x11 Color Print & Kindle App" if is_pb else "Read on Phone, iPad or Kindle",
     ]
     f_bul = load_font("Montserrat-SemiBold.ttf", 34)
     ybul = yb + 64
@@ -556,9 +563,9 @@ def render_behance_tactile_split(dossier: dict, book_key: str, out_jpg: str, sce
     # Full-width Architectural Matte-Black CTA Bar at bottom
     cta_y0, cta_y1 = 2546, 2742
     dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=22, fill=ink)
-    dr.text((M + 72, (cta_y0 + cta_y1) // 2), "GET THE KINDLE EDITION ON AMAZON", font=load_font("Montserrat-ExtraBold.ttf", 46), fill=(252, 248, 240, 255), anchor="lm")
+    dr.text((M + 72, (cta_y0 + cta_y1) // 2), "SHOP PAPERBACK & KINDLE ON AMAZON" if is_pb else "GET THE KINDLE EDITION ON AMAZON", font=load_font("Montserrat-ExtraBold.ttf", 42 if is_pb else 46), fill=(252, 248, 240, 255), anchor="lm")
     dr.rounded_rectangle([W - M - 290, cta_y0 + 30, W - M - 30, cta_y1 - 30], radius=14, fill=(*gold, 255))
-    dr.text((W - M - 160, (cta_y0 + cta_y1) // 2), "$8.99 →", font=load_font("Montserrat-ExtraBold.ttf", 44), fill=ink, anchor="mm")
+    dr.text((W - M - 160, (cta_y0 + cta_y1) // 2), "SHOP →" if is_pb else "$8.99 →", font=load_font("Montserrat-ExtraBold.ttf", 44), fill=ink, anchor="mm")
 
     dr.text((W // 2, 2820), "UNSEALED ARCHIVES PRESS  •  FREE WITH KINDLE UNLIMITED", font=f_mono, fill=muted, anchor="ma")
     return save_behance_500dpi_pin(im, out_jpg)
@@ -584,7 +591,8 @@ def render_behance_editorial_dossier(dossier: dict, book_key: str, out_jpg: str)
     # Top Behance Neo-Editorial Header with Oversized Index Number
     f_mono = load_font("IBMPlexMono-Bold.ttf", 30)
     dr.text((M, 108), "INSIDE THE ILLUSTRATED EDITION", font=f_mono, fill=(*gold, 245))
-    dr.text((W - M, 108), "AMAZON KINDLE  //  $8.99", font=f_mono, fill=(224, 228, 236, 225), anchor="ra")
+    is_pb = bool(meta.get("has_paperback"))
+    dr.text((W - M, 108), "AMAZON  //  PB $22.99 & KINDLE" if is_pb else "AMAZON KINDLE  //  $8.99", font=f_mono, fill=(224, 228, 236, 225), anchor="ra")
     dr.line([(M, 166), (W - M, 166)], fill=hair, width=3)
 
     # Big editorial numeral on left + stacked title on right
@@ -626,12 +634,12 @@ def render_behance_editorial_dossier(dossier: dict, book_key: str, out_jpg: str)
     sy = card_y1 - 385
     dr.text((sx, sy), "86 FULL-COLOR PAGES", font=load_font("Montserrat-ExtraBold.ttf", 48), fill=(18, 20, 24, 255))
     dr.text((sx, sy + 68), "25 ARCHIVAL PLATES & MAPS", font=load_font("Montserrat-Bold.ttf", 36), fill=(*accent, 255))
-    dr.text((sx, sy + 132), "KINDLE $8.99  •  FREE ON KU", font=load_font("IBMPlexMono-Bold.ttf", 34), fill=(72, 68, 60, 255))
+    dr.text((sx, sy + 132), "PAPERBACK $22.99 • KINDLE $8.99" if is_pb else "KINDLE $8.99  •  FREE ON KU", font=load_font("IBMPlexMono-Bold.ttf", 30 if is_pb else 34), fill=(72, 68, 60, 255))
 
     # Bottom luminous CTA strip
     cta_y0, cta_y1 = 2360, 2566
     dr.rounded_rectangle([M, cta_y0, W - M, cta_y1], radius=24, fill=(*accent, 255), outline=(*gold, 255), width=4)
-    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "READ ON AMAZON KINDLE NOW  →", font=load_font("Montserrat-ExtraBold.ttf", 50), fill=(255, 255, 255, 255), anchor="mm")
+    dr.text((W // 2, (cta_y0 + cta_y1) // 2), "GET PAPERBACK & KINDLE ON AMAZON →" if is_pb else "READ ON AMAZON KINDLE NOW  →", font=load_font("Montserrat-ExtraBold.ttf", 44 if is_pb else 50), fill=(255, 255, 255, 255), anchor="mm")
 
     dr.text((W // 2, 2652), "FREE WITH KINDLE UNLIMITED  •  OR $8.99 INSTANT ACCESS", font=load_font("Montserrat-Bold.ttf", 36), fill=(*gold, 250), anchor="ma")
     dr.text((W // 2, 2736), f"UNSEALED ARCHIVES PRESS  •  {meta['title_short']}", font=f_mono, fill=(170, 176, 190, 215), anchor="ma")
@@ -708,12 +716,12 @@ def build_seo_copy(dossier: dict, book_key: str, run_idx: int) -> Tuple[str, str
         poster_headline=poster_headline,
         dossier_code=code_clean,
         year=yr,
-        price_str="$8.99 on Amazon Kindle (FREE with Kindle Unlimited)",
+        price_str=("$22.99 Full-Color Paperback & $8.99 Kindle (FREE on KU) on Amazon" if book_key == "book1" else "$8.99 on Amazon Kindle (FREE with Kindle Unlimited)"),
         niche="history",
         niche_seeds=seeds,
         extra_facts=facts,
         seed_idx=run_idx,
-        amazon_alias="digital-text",
+        amazon_alias=("stripbooks" if book_key == "book1" else "digital-text"),
     )
     print(f"[SEO V10 PINTEREST] engine={res['engine']} | mined={res['mined_keywords'][:4]}", flush=True)
     return str(res["title"])[:100], str(res["description"])[:498], str(res["alt_text"])[:490]
