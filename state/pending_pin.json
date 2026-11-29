@@ -1,12 +1,4 @@
 {
-  "media_type": "pinterest_whop",
-  "image_url": "https://raw.githubusercontent.com/wailbouaicda2525-commits/unsealed-pinterest-autopilot/main/published/pin_20261129_064128_hu_01.jpg",
-  "title": "COLONIAL MYSTERY + 49 More Real Declassified Files | Complete 2-Book History Bundle",
-  "description": "Discover COLONIAL MYSTERY (1587-1590) and 49 more astonishing true stories inside the Complete 2-Book Collector's Edition (The Declassified Vault + History Unsealed — 174 illustrated pages, real archival photos, deep investigative narratives). Save 33% today ($19.99 instant PDF download). #ColdWarHistory #Declassified #HiddenHistory #HistoryBooks #DarkAcademia #ArchivalPhotography #HistoryLovers #NonfictionBooks",
-  "alt_text": "Luxury editorial collector book poster for COLONIAL MYSTERY (1587-1590) — CROATOAN: Inside America's Oldest Unsolved Colonial Disappearance by Unsealed Archives Press",
-  "link": "https://whop.com/unsealed-archives-press/complete-history-declassified-2-book-bundle-174-pages-save-33/",
-  "book_key": "bundle",
-  "style": "studio_bundle_marble",
-  "dossier_slug": "hu_01",
-  "local_file": "/home/runner/work/unsealed-pinterest-autopilot/unsealed-pinterest-autopilot/published/pin_20261129_064128_hu_01.jpg"
+  "status": "paused_awaiting_amazon_kdp_urls",
+  "link": ""
 }

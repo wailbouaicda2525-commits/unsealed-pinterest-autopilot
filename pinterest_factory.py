@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-UNSEALED ARCHIVES PRESS — V4.0 Luxury Museum & Satellite Pinterest -> Whop Factory ($0/month)
+UNSEALED ARCHIVES PRESS — V4.0 Luxury Museum & Satellite Pinterest -> Amazon KDP Factory ($0/month)
 Generates 15 completely distinct, magazine-grade 1000x1500 (2:3) luxury Pinterest Pins daily
 across 8 rotating formats, 16 AI studio shoots, 50 real archival dossiers, real inside book spreads,
 and live Esri World_Imagery satellite reconnaissance maps!
@@ -31,10 +31,10 @@ PUBLISHED_DIR = os.path.join(BASE_DIR, "published")
 
 W, H = 1000, 1500
 
-WHOP_LINKS = {
-    "book1": "https://whop.com/unsealed-archives-press/the-declassified-vault-25-secret-cold-war-cia-kgb-operations/",
-    "book2": "https://whop.com/unsealed-archives-press/history-unsealed-25-hidden-turning-points-that-rewrote-history/",
-    "bundle": "https://whop.com/unsealed-archives-press/complete-history-declassified-2-book-bundle-174-pages-save-33/",
+# Populate live Amazon KDP URLs once approved (safety guard pauses generation/dispatch while empty!)
+KDP_LINKS = {
+    "book1": "",  # The Declassified Vault — Amazon KDP (Paperback $22.99 & Kindle $8.99)
+    "book2": "",  # History Unsealed — Amazon KDP (Paperback $22.99 & Kindle $8.99)
 }
 
 B1_STUDIO_SCENES = [
@@ -130,19 +130,19 @@ SEO_TEMPLATES = {
         "Declassified {year}: {code} — Real Cold War CIA & KGB Secret Files",
         "{code} ({year}) — Inside The Declassified Vault Illustrated History Book",
         "The True Story of {code} ({year}) | 25 Secret Cold War Operations",
-        "Cold War Secrets Unsealed: {code} — 87-Page Illustrated Collector's Edition",
+        "Cold War Secrets Unsealed: {code} — 86-Page Full-Color Collector's Book on Amazon",
     ],
     "book2": [
         "Hidden History ({year}): {code} — The Turning Point Textbooks Left Out",
         "{code} ({year}) — History Unsealed Illustrated Archival Book",
         "The Untold Story of {code} ({year}) | 25 Forgotten Turning Points",
-        "What Really Happened in {year}: {code} — 87-Page Illustrated Edition",
+        "What Really Happened in {year}: {code} — 86-Page Full-Color Collector's Book on Amazon",
     ],
-    "bundle": [
-        "50 Secret Stories History Left Out — 2 Illustrated Collector's Books (Save 33%)",
-        "{code} + 49 More Real Declassified Files | Complete 2-Book History Bundle",
-        "For History Lovers: 174 Illustrated Pages of CIA Secrets & Hidden Turning Points",
-        "Cold War Espionage + Unsealed History — Complete 2-Book Collector's Edition ($19.99)",
+    "series": [
+        "50 Secret Stories History Left Out — 2 Full-Color Illustrated Books on Amazon",
+        "{code} + Real Declassified Files | Unsealed Archives Collector's Series",
+        "For History Lovers: 172 Full-Color Pages of CIA Secrets & Hidden Turning Points",
+        "Cold War Espionage + Unsealed History — Official Amazon Paperback & Kindle Series",
     ],
 }
 
@@ -426,7 +426,7 @@ def fetch_pixabay_backdrop(run_idx):
 
 
 # ==============================================================================
-# STYLE 1: PHOTOREALISTIC BOOK 1 STUDIO SHOOT ROTATION (6 UNIQUE SCENES — $14.99)
+# STYLE 1: PHOTOREALISTIC BOOK 1 STUDIO SHOOT ROTATION (6 UNIQUE SCENES — AMAZON KDP)
 # ==============================================================================
 def render_style_1_studio_b1(dossier, out_jpg, scene_idx=0):
     scene_file = B1_STUDIO_SCENES[scene_idx % len(B1_STUDIO_SCENES)]
@@ -454,17 +454,17 @@ def render_style_1_studio_b1(dossier, out_jpg, scene_idx=0):
     dr.rectangle([58, ry, 58 + cw + 32, ry + 42], fill=(224, 28, 32, 255))
     dr.text((74, ry + 21), code_up, font=f_c, fill=(255, 255, 255, 255), anchor="lm")
 
-    dr.text((W // 2, 1276), "87 ILLUSTRATED PAGES  |  25 SECRET CIA & KGB FILES  |  INSTANT PDF", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(242, 198, 72, 245), anchor="mt")
-    draw_luxury_cta(im, 64, 1320, W - 64, 1412, "READ THE DECLASSIFIED VAULT — $14.99", load_font("Montserrat-ExtraBold.ttf", 28), (224, 30, 34), (255, 255, 255), (244, 194, 62))
+    dr.text((W // 2, 1276), "86 FULL-COLOR PAGES  |  25 SECRET CIA & KGB FILES  |  8.5x11 PAPERBACK", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(242, 198, 72, 245), anchor="mt")
+    draw_luxury_cta(im, 64, 1320, W - 64, 1412, "GET IT ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 28), (224, 30, 34), (255, 255, 255), (244, 194, 62))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1428), "OR GRAB BOTH COLLECTOR BOOKS (174 PAGES) FOR $19.99", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 200, 214, 220), anchor="mt")
+    dr.text((W // 2, 1428), "PAPERBACK $22.99  |  KINDLE EDITION $8.99  •  AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 200, 214, 220), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
 
 
 # ==============================================================================
-# STYLE 2: TASCHEN 2-BOOK COLLECTOR'S SHOOT ROTATION (4 UNIQUE SCENES — $19.99)
+# STYLE 2: TASCHEN 2-BOOK COLLECTOR'S SERIES SHOOT ROTATION (4 UNIQUE SCENES — AMAZON KDP)
 # ==============================================================================
 def render_style_2_studio_bundle(dossier, out_jpg, scene_idx=0):
     scene_file = BUNDLE_STUDIO_SCENES[scene_idx % len(BUNDLE_STUDIO_SCENES)]
@@ -476,7 +476,7 @@ def render_style_2_studio_bundle(dossier, out_jpg, scene_idx=0):
     dr.rectangle([32, 32, W - 32, H - 32], outline=(244, 194, 62, 140), width=2)
 
     dr.rounded_rectangle([232, 56, W - 232, 102], radius=23, fill=(224, 30, 34, 255))
-    dr.text((W // 2, 79), "2-BOOK COLLECTOR'S BUNDLE  |  SAVE 33%", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(255, 255, 255, 255), anchor="mm")
+    dr.text((W // 2, 79), "COLLECTOR'S SERIES  |  PAPERBACK & KINDLE", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(255, 255, 255, 255), anchor="mm")
 
     draw_shadow_text(dr, (W // 2, 124), "50 REAL STORIES", load_font("Montserrat-ExtraBold.ttf", 72), (255, 255, 255, 255), anchor="mt", sh_off=4)
     draw_shadow_text(dr, (W // 2, 206), "HISTORY LEFT OUT", load_font("Montserrat-ExtraBold.ttf", 68), (246, 200, 64, 255), anchor="mt", sh_off=4)
@@ -487,30 +487,24 @@ def render_style_2_studio_bundle(dossier, out_jpg, scene_idx=0):
 
     cx, cy = 858, 444
     dr.ellipse([cx - 64, cy - 64, cx + 64, cy + 64], fill=(224, 30, 34, 255), outline=(255, 255, 255, 245), width=4)
-    dr.text((cx, cy - 16), "SAVE", font=load_font("Montserrat-ExtraBold.ttf", 24), fill=(255, 255, 255, 255), anchor="mm")
-    dr.text((cx, cy + 18), "33%", font=load_font("Montserrat-ExtraBold.ttf", 40), fill=(252, 214, 72, 255), anchor="mm")
+    dr.text((cx, cy - 16), "FULL", font=load_font("Montserrat-ExtraBold.ttf", 24), fill=(255, 255, 255, 255), anchor="mm")
+    dr.text((cx, cy + 18), "COLOR", font=load_font("Montserrat-ExtraBold.ttf", 30), fill=(252, 214, 72, 255), anchor="mm")
 
-    dr.text((W // 2, 1172), "2 ILLUSTRATED MONOGRAPHS  |  174 PAGES  |  REAL ARCHIVAL PLATES", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(235, 238, 245, 240), anchor="mt")
+    dr.text((W // 2, 1172), "2 ILLUSTRATED MONOGRAPHS  |  172 COLOR PAGES  |  8.5x11 PAPERBACK & KINDLE", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(235, 238, 245, 240), anchor="mt")
 
-    py = 1246
-    f_old = load_font("Montserrat-Bold.ttf", 38)
-    f_new = load_font("Montserrat-ExtraBold.ttf", 72)
-    old_txt = "$29.98"
-    ow = int(dr.textlength(old_txt, font=f_old))
-    dr.text((318, py), old_txt, font=f_old, fill=(148, 155, 170, 225), anchor="lm")
-    dr.line([(312, py + 2), (324 + ow, py - 2)], fill=(236, 48, 52, 250), width=5)
-    dr.text((488, py - 2), "$19.99", font=f_new, fill=(255, 255, 255, 255), anchor="lm")
+    py = 1248
+    dr.text((W // 2, py), "PAPERBACK $22.99  •  KINDLE $8.99", font=load_font("Montserrat-ExtraBold.ttf", 40), fill=(255, 255, 255, 255), anchor="mm")
 
-    draw_luxury_cta(im, 68, 1318, W - 68, 1410, "GET BOTH BOOKS NOW — INSTANT PDF", load_font("Montserrat-ExtraBold.ttf", 29), (244, 194, 62), (12, 12, 16), (255, 255, 255))
+    draw_luxury_cta(im, 68, 1318, W - 68, 1410, "SHOP THE SERIES ON AMAZON NOW", load_font("Montserrat-ExtraBold.ttf", 29), (244, 194, 62), (12, 12, 16), (255, 255, 255))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1428), "UNSEALED ARCHIVES PRESS  |  INSTANT DOWNLOAD ON WHOP", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(185, 190, 204, 220), anchor="mt")
+    dr.text((W // 2, 1428), "UNSEALED ARCHIVES PRESS  |  AVAILABLE ON AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(185, 190, 204, 220), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
 
 
 # ==============================================================================
-# STYLE 3: DARK ACADEMIA BOOK 2 STUDIO SHOOT ROTATION (6 UNIQUE SCENES — $14.99)
+# STYLE 3: DARK ACADEMIA BOOK 2 STUDIO SHOOT ROTATION (6 UNIQUE SCENES — AMAZON KDP)
 # ==============================================================================
 def render_style_3_studio_b2(dossier, out_jpg, scene_idx=0):
     scene_file = B2_STUDIO_SCENES[scene_idx % len(B2_STUDIO_SCENES)]
@@ -538,10 +532,10 @@ def render_style_3_studio_b2(dossier, out_jpg, scene_idx=0):
         yc += int(f_t.size * 1.18)
     draw_shadow_text(dr, (88, yc + 4), code_up, f_c, (246, 200, 66, 255))
 
-    dr.text((W // 2, 1276), "87 ILLUSTRATED PAGES  |  25 HIDDEN TURNING POINTS  |  INSTANT PDF", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
-    draw_luxury_cta(im, 64, 1320, W - 64, 1412, "UNSEAL THE FULL BOOK — $14.99", load_font("Montserrat-ExtraBold.ttf", 30), (244, 194, 62), (12, 12, 16), (255, 255, 255))
+    dr.text((W // 2, 1276), "86 FULL-COLOR PAGES  |  25 HIDDEN TURNING POINTS  |  8.5x11 PAPERBACK", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
+    draw_luxury_cta(im, 64, 1320, W - 64, 1412, "GET IT ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 30), (244, 194, 62), (12, 12, 16), (255, 255, 255))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1428), "SAVE 33% WITH THE 2-BOOK COLLECTOR'S BUNDLE ($19.99)", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 200, 214, 220), anchor="mt")
+    dr.text((W // 2, 1428), "PAPERBACK $22.99  |  KINDLE EDITION $8.99  •  AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 200, 214, 220), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
@@ -621,7 +615,7 @@ def render_style_4_viral_a24(dossier, out_jpg):
     fy = 1286
     dr.line([(60, fy - 18), (W - 60, fy - 18)], fill=(255, 255, 255, 65), width=1)
     dr.text((60, fy), f"READ THE FULL DOSSIER INSIDE {book_lbl}", font=load_font("IBMPlexMono-Bold.ttf", 19), fill=(244, 194, 62, 245))
-    draw_luxury_cta(im, 60, fy + 38, W - 60, fy + 126, "READ ALL 25 ILLUSTRATED FILES — $14.99", load_font("Montserrat-ExtraBold.ttf", 27), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    draw_luxury_cta(im, 60, fy + 38, W - 60, fy + 126, "READ ALL 25 ILLUSTRATED FILES ON AMAZON", load_font("Montserrat-ExtraBold.ttf", 27), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
@@ -685,22 +679,22 @@ def render_style_5_lifestyle_quote(dossier, out_jpg, scene_idx=0):
         dr.text((W // 2 - 20, qy), ql, font=f_q, fill=(242, 212, 128, 248), anchor="mt")
         qy += int(f_q.size * 1.32)
 
-    dr.text((104, 1180), "FROM THE 174-PAGE COLLECTOR'S BUNDLE", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(195, 202, 216, 235))
+    dr.text((104, 1180), "FROM THE UNSEALED ARCHIVES COLLECTOR SERIES", font=load_font("IBMPlexMono-Bold.ttf", 17), fill=(195, 202, 216, 235))
 
     # Floating mini 3D book badge tucked neatly on bottom-right corner of quote card
     mini_bk = make_floating_book_3d(dossier["book"], target_w=146, angle=5.5, gold_border=True)
     paste_with_shadow(im, mini_bk, (W - 224, 1018), off=(8, 12), blur=18, opacity=185)
 
-    draw_luxury_cta(im, 72, 1282, W - 72, 1378, "GET BOTH ILLUSTRATED BOOKS — $19.99", load_font("Montserrat-ExtraBold.ttf", 29), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    draw_luxury_cta(im, 72, 1282, W - 72, 1378, "ORDER ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 29), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1400), "50 DECLASSIFIED STORIES  |  SAVE 33%  |  INSTANT PDF", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(215, 220, 232, 230), anchor="mt")
+    dr.text((W // 2, 1400), "86 FULL-COLOR PAGES  |  PAPERBACK $22.99  |  KINDLE $8.99", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(215, 220, 232, 230), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
 
 
 # ==============================================================================
-# STYLE 6: RAINY MIDNIGHT iPAD READING LIFESTYLE SHOOT (INSTANT PDF TRUST!)
+# STYLE 6: RAINY MIDNIGHT TABLET & KINDLE READING LIFESTYLE SHOOT (AMAZON KINDLE TRUST!)
 # ==============================================================================
 def render_style_6_ipad_lifestyle(dossier, out_jpg):
     bg = load_cover_crop(os.path.join(ASSET_DIR, "hero_inside_tablet.jpg"), W, H, y_bias=0.50)
@@ -714,7 +708,7 @@ def render_style_6_ipad_lifestyle(dossier, out_jpg):
     yr = clean_year(dossier.get("year"))
 
     dr.rectangle([34, 34, W - 34, H - 34], outline=(244, 194, 62, 115), width=1)
-    dr.text((W // 2, 58), "INSTANT HIGH-RES PDF  |  READ ON iPAD, PHONE OR PRINT", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
+    dr.text((W // 2, 58), "ILLUSTRATED KINDLE & 8.5x11 PAPERBACK  |  AVAILABLE ON AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
 
     f_h, h_lines = fit_headline(dr, dossier["title"].upper(), "Montserrat-ExtraBold.ttf", 50, 32, W - 120, max_lines=3)
     yc = 104
@@ -726,9 +720,9 @@ def render_style_6_ipad_lifestyle(dossier, out_jpg):
     dr.text((W // 2, min(yc + 10, 316)), f"INSIDE THE ARCHIVE: {code_up} ({yr}) + 24 MORE FILES", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 250), anchor="mt")
 
     dr.text((W // 2, 1264), "87 ILLUSTRATED PAGES  |  REAL ARCHIVAL PHOTOS  |  ZERO FLUFF", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(230, 234, 244, 240), anchor="mt")
-    draw_luxury_cta(im, 68, 1308, W - 68, 1404, "DOWNLOAD INSTANT PDF — $14.99", load_font("Montserrat-ExtraBold.ttf", 28), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    draw_luxury_cta(im, 68, 1308, W - 68, 1404, "GET KINDLE ($8.99) OR PAPERBACK ($22.99)", load_font("Montserrat-ExtraBold.ttf", 28), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1424), "UNSEALED ARCHIVES PRESS  |  OR BOTH BOOKS FOR $19.99 ON WHOP", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(188, 194, 208, 225), anchor="mt")
+    dr.text((W // 2, 1424), "UNSEALED ARCHIVES PRESS  |  EXCLUSIVE ON AMAZON & KINDLE UNLIMITED", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(188, 194, 208, 225), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
@@ -812,10 +806,10 @@ def render_style_7_satellite_recon(dossier, out_jpg):
         draw_shadow_text(dr, (356, qy), ql, f_q, (242, 232, 210, 248), sh_off=2)
         qy += int(f_q.size * 1.32)
 
-    dr.text((W // 2, 1262), "50 REAL ARCHIVAL FILES  |  MAPS, TIMELINES & PHOTOS  |  INSTANT PDF", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
-    draw_luxury_cta(im, 64, 1306, W - 64, 1404, "UNLOCK THE FULL DOSSIER — $14.99", load_font("Montserrat-ExtraBold.ttf", 29), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    dr.text((W // 2, 1262), "25 REAL ARCHIVAL FILES  |  MAPS, TIMELINES & PLATES  |  FULL COLOR", font=load_font("IBMPlexMono-Bold.ttf", 18), fill=(244, 194, 62, 245), anchor="mt")
+    draw_luxury_cta(im, 64, 1306, W - 64, 1404, "GET THE COLLECTOR'S EDITION ON AMAZON", load_font("Montserrat-ExtraBold.ttf", 29), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1424), "GET BOTH COLLECTOR BOOKS (174 PAGES) FOR $19.99 — SAVE 33%", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 202, 216, 225), anchor="mt")
+    dr.text((W // 2, 1424), "8.5x11 FULL-COLOR PAPERBACK ($22.99) & KINDLE ($8.99)", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 202, 216, 225), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
@@ -881,9 +875,9 @@ def render_style_8_inside_spread(dossier, out_jpg):
     # Right editorial callout specs beside the 3D cover
     dr = ImageDraw.Draw(im)
     specs = [
-        "87 Full-Color Illustrated Pages",
+        "86 Full-Color Illustrated Pages",
         "Verified Archival Photos & Maps",
-        "Instant High-Res PDF Download",
+        "Amazon Paperback & Kindle Edition",
     ]
     sy = 1042
     f_sp = load_font("Montserrat-Bold.ttf", 24)
@@ -892,9 +886,9 @@ def render_style_8_inside_spread(dossier, out_jpg):
         draw_shadow_text(dr, (356, sy + 2), sp_line, f_sp, (248, 246, 240, 255), sh_off=2)
         sy += 44
 
-    draw_luxury_cta(im, 64, 1296, W - 64, 1396, "GET THIS EDITION — $14.99 (BOTH $19.99)", load_font("Montserrat-ExtraBold.ttf", 27), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
+    draw_luxury_cta(im, 64, 1296, W - 64, 1396, "GET IT ON AMAZON — PAPERBACK & KINDLE", load_font("Montserrat-ExtraBold.ttf", 27), accent, btn_txt, (244, 194, 62) if is_b1 else (255, 255, 255))
     dr = ImageDraw.Draw(im)
-    dr.text((W // 2, 1418), "UNSEALED ARCHIVES PRESS  |  SAVE 33% ON THE 2-BOOK BUNDLE", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 202, 216, 225), anchor="mt")
+    dr.text((W // 2, 1418), "UNSEALED ARCHIVES PRESS  |  AVAILABLE ON AMAZON", font=load_font("IBMPlexMono-Bold.ttf", 16), fill=(195, 202, 216, 225), anchor="mt")
 
     im.convert("RGB").save(out_jpg, "JPEG", quality=92, optimize=True)
     return out_jpg
@@ -922,25 +916,18 @@ def build_seo_copy(dossier, target_key, run_idx):
     raw_title = tpls[run_idx % len(tpls)].format(year=yr, code=code_clean)
     title = raw_title[:100]
 
-    if target_key == "bundle":
-        desc = (
-            f"Discover {code_clean} ({yr}) and 49 more astonishing true stories inside the Complete 2-Book Collector's Edition "
-            f"(The Declassified Vault + History Unsealed — 174 illustrated pages, real archival photos, deep investigative narratives). "
-            f"Save 33% today ($19.99 instant PDF download). "
-            f"#ColdWarHistory #Declassified #HiddenHistory #HistoryBooks #DarkAcademia #ArchivalPhotography #HistoryLovers #NonfictionBooks"
-        )
-    elif target_key == "book1":
+    if target_key == "book1":
         desc = (
             f"{dossier['title']} ({yr}). {dossier['subtitle']} "
             f"Read the complete illustrated dossier + 24 more declassified CIA & KGB operations inside 'The Declassified Vault' "
-            f"(87 illustrated pages, $14.99 instant PDF — or grab both books for $19.99 & save 33%). "
+            f"(86 full-color 8.5x11 pages — Paperback $22.99 & Kindle $8.99 on Amazon). "
             f"#ColdWar #CIA #KGB #DeclassifiedFiles #EspionageHistory #HistoryBooks #DarkAcademia #SpyHistory"
         )
     else:
         desc = (
             f"{dossier['title']} ({yr}). {dossier['subtitle']} "
             f"Read the complete illustrated chapter + 24 more forgotten turning points inside 'History Unsealed' "
-            f"(87 illustrated pages, $14.99 instant PDF — or get the 2-book collector's bundle for $19.99 & save 33%). "
+            f"(86 full-color 8.5x11 pages — Paperback $22.99 & Kindle $8.99 on Amazon). "
             f"#HistoryUnsealed #HiddenHistory #WorldHistory #DarkAcademia #HistoryFacts #HistoryBooks #VintageArchive"
         )
 
@@ -951,28 +938,28 @@ def build_seo_copy(dossier, target_key, run_idx):
 
 
 def pick_slot(bank, run_idx, style_override="", book_override=""):
-    # 15-slot daily rotation across ALL 8 luxury V4 formats — balanced 5 Book1 / 5 Book2 / 5 Bundle!
+    # 15-slot daily rotation across ALL 8 luxury V4 formats — balanced Book 1 & Book 2 Amazon KDP!
     rot = [
         ("studio_book1_cia_desk",       "book1"),
         ("satellite_recon_dossier",     "book1"),
-        ("studio_bundle_marble",        "bundle"),
+        ("studio_bundle_marble",        "book1"),
         ("studio_book2_library",        "book2"),
         ("inside_book_spread_preview",  "book1"),
-        ("dark_academia_flatlay_quote", "bundle"),
+        ("dark_academia_flatlay_quote", "book2"),
         ("viral_a24_magazine",          "book2"),
-        ("studio_ipad_inside_proof",    "bundle"),
+        ("studio_ipad_inside_proof",    "book1"),
         ("studio_book1_cia_desk",       "book1"),
         ("inside_book_spread_preview",  "book2"),
-        ("studio_bundle_marble",        "bundle"),
+        ("studio_bundle_marble",        "book2"),
         ("satellite_recon_dossier",     "book2"),
         ("viral_a24_magazine",          "book1"),
         ("studio_book2_library",        "book2"),
-        ("dark_academia_flatlay_quote", "bundle"),
+        ("dark_academia_flatlay_quote", "book1"),
     ]
     style, target_key = rot[run_idx % len(rot)]
     if style_override:
         style = style_override
-    if book_override in ("book1", "book2", "bundle"):
+    if book_override in ("book1", "book2"):
         target_key = book_override
 
     b1_list = [d for d in bank if d["book"] == "book1"]
@@ -1023,7 +1010,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", choices=["generate", "dispatch", "all"], default="all")
     ap.add_argument("--style", default="", help="Optional style override")
-    ap.add_argument("--book", default="", help="Optional book override: book1, book2, bundle")
+    ap.add_argument("--book", default="", help="Optional book override: book1, book2")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -1034,6 +1021,10 @@ def main():
     if args.phase in ("generate", "all"):
         run_idx = int(state.get("run_count", 0))
         style, target_key, dossier = pick_slot(bank, run_idx, args.style, args.book)
+        kdp_link = KDP_LINKS.get(target_key, "").strip()
+        if not kdp_link:
+            print(f"[PAUSED] Amazon KDP link not yet live for {target_key!r} — skipping pin generation until KDP approval.")
+            return
         ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%S")
         fname = f"pin_{ts}_{dossier['slug']}.jpg"
         os.makedirs(PUBLISHED_DIR, exist_ok=True)
@@ -1042,19 +1033,18 @@ def main():
         render_pin(style, dossier, out_jpg, run_idx=run_idx)
         prune_published(keep=20)
         title, desc, alt = build_seo_copy(dossier, target_key, run_idx)
-        whop_link = WHOP_LINKS[target_key]
 
         repo = os.environ.get("GITHUB_REPOSITORY", "wailbouaicda2525-commits/unsealed-pinterest-autopilot")
         branch = os.environ.get("GITHUB_REF_NAME", "main")
         image_url = f"https://raw.githubusercontent.com/{repo}/{branch}/published/{fname}"
 
         payload = {
-            "media_type": "pinterest_whop",
+            "media_type": "pinterest_whop",  # Make #2 Router Branch #3 filter key (do not rename)
             "image_url": image_url,
             "title": title,
             "description": desc,
             "alt_text": alt,
-            "link": whop_link,
+            "link": kdp_link,
             "book_key": target_key,
             "style": style,
             "dossier_slug": dossier["slug"],
@@ -1072,8 +1062,11 @@ def main():
     if args.phase in ("dispatch", "all"):
         if not os.path.exists(pending_json):
             print("[DISPATCH] No pending_pin.json found.")
-            sys.exit(1)
+            return
         payload = json.load(open(pending_json, encoding="utf-8"))
+        if not payload.get("link", "").startswith("https://www.amazon.com/"):
+            print("[PAUSED] Skipping dispatch — pending_pin.json has no live Amazon KDP URL yet.")
+            return
         if args.dry_run:
             print("[DRY RUN] Skipping Make webhook & Telegram:", json.dumps(payload, indent=2))
             return
