@@ -24,6 +24,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import sys
 import time
@@ -74,32 +75,84 @@ def is_free_promo_active(book_key: str) -> bool:
     return win[0] <= today_pst <= win[1]
 
 
-def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int = 1024, height: int = 768) -> Image.Image | None:
+_UNIQUE_LIGHTING_MOODS = [
+    "dramatic amber tungsten desk lamp light cutting through deep shadows, volumetric dust motes",
+    "rain-drenched midnight European street reflections, cold sodium lamps and wet cobblestones",
+    "crisp golden-hour winter sunrise slanting across misty landscape, warm atmospheric haze",
+    "foggy coastal pre-dawn harbor mist in muted steel blue and silver light",
+    "rich chiaroscuro candlelight illuminating weathered stone arches and parchment maps",
+    "overcast moody wartime documentary daylight, soft silver sky and crisp realistic texture",
+    "emerald submarine control-room instrument glow in dim atmospheric steel corridors",
+    "sunlit Renaissance travertine courtyard with dramatic long architectural shadows",
+    "dramatic museum vitrine spotlight from above onto authentic historical artifacts",
+    "snowbound high-altitude alpine morning expedition light, crisp frosty blue-white air",
+    "warm desert twilight sunset haze casting terracotta gold over ancient stone ruins",
+    "stormy North Atlantic slate ocean swells under brooding dark clouds",
+    "warm 1960s Kodachrome archive photography with rich natural sunlight and subtle film grain",
+    "dim intelligence briefing bunker illuminated by glowing wall maps and brass lamps",
+    "autumn mist drifting through ancient European forest ruins at dawn",
+    "high-contrast noir moonlight streaming through tall Venetian blinds in a dark study",
+]
+
+_UNIQUE_CAMERA_ANGLES = [
+    "wide architectural establishing shot on 35mm cinema lens, dramatic depth of field",
+    "moody overhead archival desk flatlay composition with weathered maps, brass compass and aged brass instruments",
+    "dramatic low-angle heroic perspective looking up toward monumental historic silhouette",
+    "intimate medium documentary photograph framed with authentic historical foreground objects",
+    "elevated atmospheric vantage point overlooking vast historic terrain and architecture",
+    "cinematic telephoto compressed perspective through fog and atmospheric mist",
+    "symmetrical corridor vanishing-point framing inside historic stone or steel architecture",
+    "editorial macro still-life focus on authentic period artifacts in dramatic side lighting",
+    "panoramic horizon-line documentary composition with dramatic moody sky",
+    "off-center rule-of-thirds gallery photograph with rich dark negative space for clean editorial typography",
+]
+
+_UNIQUE_COLOR_GRADES = [
+    "warm Rembrandt ochre, deep espresso shadows and burnished antique gold highlights",
+    "muted Nordic teal, iron charcoal and icy silver-blue documentary palette",
+    "authentic 1960s Kodachrome warm amber, olive drab and desaturated crimson tones",
+    "deep obsidian navy, warm tungsten brass and parchment ivory accents",
+    "earthy Venetian terracotta, aged limestone cream and deep slate shadow contrast",
+    "subtle sepia-tinted archival silver-gelatin press photograph tone with rich midtones",
+    "moody British intelligence forest green, mahogany wood and warm brass highlights",
+    "frosty arctic slate blue, crisp snow ivory and dramatic storm charcoal",
+]
+
+
+def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int = 640, height: int = 960) -> Optional[Image.Image]:
+    """Generate a 100% UNIQUE, never-repeated photorealistic historical scene per Pin via free GPU clusters.
+    Uses Combinatorial Visual DNA (16 lighting moods x 10 camera angles x 8 color grades = 1,280+ distinct looks
+    per dossier) + true random seed every run so NO TWO PINS EVER LOOK ALIKE!
     """
-    V6.0 FRESH PIN ENGINE — Generates a 100% unique topic-matched 8K photorealistic historical scene
-    via FREE Zero-Key HF ZeroGPU (FLUX.1-schnell -> SD-3.5-Turbo -> FLUX.1-merged) or AI Horde so
-    Pinterest's 2026 visual dedup engine scores EVERY Pin as a brand-new Fresh Pin!
-    """
-    if os.environ.get("DISABLE_AI_SCENES", "").strip().lower() in ("1", "true", "yes"):
+    if os.environ.get("DISABLE_AI_BG", "").strip().lower() in ("1", "true", "yes"):
         return None
     title = str(dossier.get("title") or "").strip()
-    code = clean_code(dossier.get("code") or "")
-    yr = clean_year(dossier.get("year") or "")
-    era = "1950s-1980s Cold War intelligence archive atmosphere" if book_key == "book1" else "historic archival cinema atmosphere"
-    prompt = (
-        f"Dramatic photorealistic 35mm historical documentary photograph depicting: {title} ({code}, {yr}). "
-        f"{era}, dramatic tungsten and volumetric natural lighting, museum-grade National Geographic historical realism, "
-        f"rich shadows and warm editorial color grade, ultra sharp film detail, composition focused in center-lower frame "
-        f"with clean moody darker top band for editorial typography, ZERO text, ZERO words, ZERO letters, ZERO watermarks, "
-        f"ZERO borders, full bleed edge to edge."
+    code = str(dossier.get("code") or "").strip()
+    yr = clean_year(dossier.get("year"))
+    era_hint = (
+        "authentic Cold War 1950s-1980s espionage, naval, diplomatic and intelligence history"
+        if book_key == "book1"
+        else "authentic ancient, medieval, imperial, maritime and wartime world history"
     )
-    neg = "text, letters, words, watermark, signature, logo, frame, border, cartoon, anime, illustration, blurry, lowres"
-    w_s = max(512, min(1024, (width // 64) * 64))
-    h_s = max(512, min(1024, (height // 64) * 64))
+    mood = random.choice(_UNIQUE_LIGHTING_MOODS)
+    cam = random.choice(_UNIQUE_CAMERA_ANGLES)
+    grade = random.choice(_UNIQUE_COLOR_GRADES)
+    rand_seed = random.randint(1, 2_147_483_647)
+
+    prompt = (
+        f"Ultra-photorealistic museum documentary photograph depicting {title} ({code}, {yr}), {era_hint}. "
+        f"Composition: {cam}. Lighting: {mood}. Color grade: {grade}. "
+        f"Shot on medium-format analog film, razor sharp authentic period realism, full bleed edge-to-edge, "
+        f"ZERO text, ZERO words, ZERO letters, ZERO numbers, ZERO watermarks, ZERO book covers, ZERO frames, ZERO cartoons."
+    )
+    neg = "text, words, letters, numbers, typography, watermark, logo, signature, border, frame, letterbox, black bars, book cover, cartoon, anime, illustration, comic, deformed"
+    w_s = max(512, min(896, (width // 64) * 64))
+    h_s = max(512, min(960, (height // 64) * 64))
+
     spaces = [
-        ("FLUX.1-schnell", "https://black-forest-labs-flux-1-schnell.hf.space", "/infer", [prompt, 0, True, w_s, h_s, 4]),
-        ("SD-3.5-Turbo",   "https://stabilityai-stable-diffusion-3-5-large-turbo.hf.space", "/infer", [prompt, neg, 0, True, w_s, h_s, 1.0, 4]),
-        ("FLUX.1-merged",  "https://multimodalart-flux-1-merged.hf.space", "/infer", [prompt, 0, True, w_s, h_s, 3.5, 8]),
+        ("FLUX.1-schnell", "https://black-forest-labs-flux-1-schnell.hf.space", "/infer", [prompt, rand_seed, True, w_s, h_s, 4]),
+        ("SD-3.5-Turbo",   "https://stabilityai-stable-diffusion-3-5-large-turbo.hf.space", "/infer", [prompt, neg, rand_seed, True, w_s, h_s, 1.0, 4]),
+        ("FLUX.1-merged",  "https://multimodalart-flux-1-merged.hf.space", "/infer", [prompt, rand_seed, True, w_s, h_s, 3.5, 8]),
     ]
     hf_tok = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or "").strip()
     hdrs = {"Authorization": f"Bearer {hf_tok}"} if hf_tok else {}
@@ -107,7 +160,7 @@ def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int 
         try:
             r = requests.post(f"{base}/gradio_api/call{ep}", json={"data": data}, headers=hdrs, timeout=18)
             if r.status_code != 200:
-                print(f'[V6 AI SCENE HTTP {r.status_code}] {label}', flush=True)
+                print(f"[V6 AI SCENE HTTP {r.status_code}] {label}", flush=True)
                 continue
             eid = r.json().get("event_id")
             if not eid:
@@ -127,19 +180,19 @@ def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int 
                             ir = requests.get(img_url, headers=hdrs, timeout=25)
                             if ir.status_code == 200 and len(ir.content) > 25000:
                                 im = Image.open(io.BytesIO(ir.content)).convert("RGB")
-                                print(f"[V6 FRESH AI SCENE OK] {label} {im.size} for '{code}' ({yr})", flush=True)
+                                print(f"[V6 UNIQUE AI SCENE OK] {label} seed={rand_seed} {im.size} for '{code}' ({yr})", flush=True)
                                 return im
         except Exception as _ae:
             print(f"[V6 AI SCENE SKIP] {label}: {str(_ae)[:90]}", flush=True)
             continue
-    # Tier 4: Unlimited free AI Horde anonymous GPU cluster fallback
+    # Tier 4: Unlimited free AI Horde anonymous GPU cluster fallback (random seed!)
     try:
         r = requests.post(
             "https://stablehorde.net/api/v2/generate/async",
-            headers={"apikey": "0000000000", "Client-Agent": "UnsealedPinterestV6:1.0:github"},
+            headers={"apikey": "0000000000", "Client-Agent": "UnsealedPinterestV6:1.1:github"},
             json={
                 "prompt": f"{prompt} ### {neg}",
-                "params": {"width": min(768, w_s), "height": min(768, h_s), "steps": 22, "cfg_scale": 7.0, "n": 1},
+                "params": {"width": min(768, w_s), "height": min(768, h_s), "steps": 22, "cfg_scale": 7.0, "seed": str(rand_seed), "n": 1},
                 "models": ["AlbedoBase XL (SDXL)", "Juggernaut XL", "ICBINP - I Can't Believe It's Not Photography"],
                 "nsfw": False, "censor_nsfw": True, "r2": True,
             },
@@ -159,7 +212,7 @@ def generate_fresh_ai_historical_scene(dossier: dict, book_key: str, width: int 
                             ir = requests.get(gens[0]["img"], timeout=25)
                             if ir.status_code == 200 and len(ir.content) > 25000:
                                 im = Image.open(io.BytesIO(ir.content)).convert("RGB")
-                                print(f"[V6 FRESH AI SCENE OK] AI-Horde {im.size} for '{code}' ({yr})", flush=True)
+                                print(f"[V6 UNIQUE AI SCENE OK] AI-Horde seed={rand_seed} {im.size} for '{code}' ({yr})", flush=True)
                                 return im
                         break
                     if chk.get("wait_time", 0) > 75:
@@ -462,10 +515,22 @@ def render_behance_swiss_gallery(dossier: dict, book_key: str, out_jpg: str) -> 
         dr.text((M, ys), sl, font=f_deck, fill=muted)
         ys += 50
 
-    # Museum Display Plinth Area (clean tonal recessed gallery frame)
+    # Museum Display Plinth Area — filled with a BRAND-NEW UNIQUE AI historical exhibition photograph every run!
     stage_y0 = 760
     stage_y1 = 2230
-    dr.rectangle([M, stage_y0, W - M, stage_y1], fill=(231, 223, 209, 255), outline=hairline, width=3)
+    plinth_w = W - 2 * M
+    plinth_h = stage_y1 - stage_y0
+    ai_s1 = generate_fresh_ai_historical_scene(dossier, book_key, width=640, height=768)
+    if ai_s1 is not None:
+        pl_img = ImageOps.fit(ai_s1, (plinth_w, plinth_h), method=Image.Resampling.LANCZOS)
+        pl_img = ImageEnhance.Brightness(pl_img).enhance(0.88)
+        im.paste(pl_img.convert("RGBA"), (M, stage_y0))
+        pl_ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(pl_ov).rectangle([M, stage_y0, W - M, stage_y1], fill=(20, 18, 16, 48), outline=hairline, width=5)
+        im = Image.alpha_composite(im, pl_ov)
+        dr = ImageDraw.Draw(im)
+    else:
+        dr.rectangle([M, stage_y0, W - M, stage_y1], fill=(231, 223, 209, 255), outline=hairline, width=3)
 
     # Tucked tilted interior archival spread card behind the book cover (depth!)
     spread = load_book_spread(book_key)
@@ -542,7 +607,15 @@ def render_behance_obsidian_monolith(dossier: dict, book_key: str, out_jpg: str)
         arr[:, :, 0] = 10 + rad * 74
         arr[:, :, 1] = 12 + rad * 58
         arr[:, :, 2] = 16 + rad * 26
-    bg = add_subtle_paper_grain(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB"), strength=4.2)
+    ai_s2 = generate_fresh_ai_historical_scene(dossier, book_key, width=640, height=960)
+    if ai_s2 is not None:
+        ai_fit = ImageOps.fit(ai_s2, (W, H), method=Image.Resampling.LANCZOS)
+        ai_fit = ImageEnhance.Contrast(ImageEnhance.Brightness(ai_fit).enhance(0.56)).enhance(1.16)
+        base_grad = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+        blended = Image.blend(base_grad, ai_fit, alpha=0.68)
+        bg = add_subtle_paper_grain(blended, strength=3.0)
+    else:
+        bg = add_subtle_paper_grain(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB"), strength=4.2)
     im = bg.convert("RGBA")
     dr = ImageDraw.Draw(im)
 
@@ -769,15 +842,20 @@ def render_behance_editorial_dossier(dossier: dict, book_key: str, out_jpg: str)
     card_y0, card_y1 = 550, 2160
     dr.rounded_rectangle([M, card_y0, W - M, card_y1], radius=26, fill=(244, 238, 226, 255))
     # Header bar inside specimen card
-    dr.text((M + 52, card_y0 + 44), f"ACTUAL INTERIOR SPREAD  //  {meta['title_short']}", font=load_font("IBMPlexMono-Bold.ttf", 28), fill=(94, 88, 78, 255))
+    dr.text((M + 52, card_y0 + 44), f"ARCHIVAL EXHIBITION PLATE  //  {meta['title_short']}", font=load_font("IBMPlexMono-Bold.ttf", 28), fill=(94, 88, 78, 255))
     dr.line([(M + 52, card_y0 + 96), (W - M - 52, card_y0 + 96)], fill=(198, 188, 172, 255), width=3)
 
-    # Place real full-color spread prominently inside the specimen card
-    spread = load_book_spread(book_key)
+    # Place a BRAND-NEW UNIQUE AI historical archival exhibition plate inside the ivory specimen card!
     sp_w = W - 2 * M - 104
-    sp_h = int(round(sp_w * spread.height / max(1, spread.width)))
-    sp_h = min(sp_h, 1140)
-    sp_im = load_cover_crop(os.path.join(ASSET_DIR, meta["spread_file"]), sp_w, sp_h)
+    ai_s4 = generate_fresh_ai_historical_scene(dossier, book_key, width=896, height=640)
+    if ai_s4 is not None:
+        sp_h = 1040
+        sp_im = ImageOps.fit(ai_s4, (sp_w, sp_h), method=Image.Resampling.LANCZOS)
+        sp_im = ImageEnhance.Contrast(sp_im).enhance(1.06)
+    else:
+        spread = load_book_spread(book_key)
+        sp_h = min(int(round(sp_w * spread.height / max(1, spread.width))), 1140)
+        sp_im = load_cover_crop(os.path.join(ASSET_DIR, meta["spread_file"]), sp_w, sp_h)
     sp_rgba = sp_im.convert("RGBA")
     ImageDraw.Draw(sp_rgba).rectangle([0, 0, sp_w - 1, sp_h - 1], outline=(165, 155, 140, 220), width=4)
     paste_layered_shadow(im, sp_rgba, (M + 52, card_y0 + 132), ambient_blur=36, key_off=(10, 18), opacity=110)
