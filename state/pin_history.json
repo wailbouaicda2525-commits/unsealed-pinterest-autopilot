@@ -1,5 +1,5 @@
 {
-  "run_count": 22,
+  "run_count": 23,
   "history": [
     {
       "ts": "20261126_165136",
@@ -154,6 +154,13 @@
       "style": "viral_a24_magazine",
       "target": "book2",
       "file": "pin_20261128_234127_hu_04.jpg"
+    },
+    {
+      "ts": "20261129_004129",
+      "slug": "btc_23",
+      "style": "studio_ipad_inside_proof",
+      "target": "bundle",
+      "file": "pin_20261129_004129_btc_23.jpg"
     }
   ]
 }
