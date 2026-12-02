@@ -1,5 +1,5 @@
 {
-  "run_count": 80,
+  "run_count": 81,
   "history": [
     {
       "ts": "20261126_165136",
@@ -560,6 +560,13 @@
       "style": "behance_editorial_dossier",
       "target": "book2",
       "file": "pin_20261202_134722_hu_05.jpg"
+    },
+    {
+      "ts": "20261202_154659",
+      "slug": "btc_06",
+      "style": "behance_cinema_poster",
+      "target": "book1",
+      "file": "pin_20261202_154659_btc_06.jpg"
     }
   ]
 }
