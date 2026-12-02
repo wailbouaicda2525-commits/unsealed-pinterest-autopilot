@@ -1,5 +1,5 @@
 {
-  "run_count": 78,
+  "run_count": 79,
   "history": [
     {
       "ts": "20261126_165136",
@@ -546,6 +546,13 @@
       "style": "behance_swiss_gallery",
       "target": "book2",
       "file": "pin_20261202_104656_hu_03.jpg"
+    },
+    {
+      "ts": "20261202_124231",
+      "slug": "btc_04",
+      "style": "behance_obsidian_monolith",
+      "target": "book1",
+      "file": "pin_20261202_124231_btc_04.jpg"
     }
   ]
 }
