@@ -1,13 +1,6 @@
 {
-  "run_count": 217,
+  "run_count": 218,
   "history": [
-    {
-      "ts": "20261128_184129",
-      "slug": "btc_18",
-      "style": "studio_bundle_marble",
-      "target": "bundle",
-      "file": "pin_20261128_184129_btc_18.jpg"
-    },
     {
       "ts": "20261128_194128",
       "slug": "hu_25",
@@ -1400,6 +1393,13 @@
       "style": "behance_tactile_split",
       "target": "book1",
       "file": "pin_20261211_164516_btc_17.jpg"
+    },
+    {
+      "ts": "20261211_184539",
+      "slug": "hu_18",
+      "style": "behance_swiss_gallery",
+      "target": "book2",
+      "file": "pin_20261211_184539_hu_18.jpg"
     }
   ]
 }
