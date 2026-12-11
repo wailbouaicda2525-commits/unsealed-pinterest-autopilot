@@ -1,13 +1,6 @@
 {
-  "run_count": 208,
+  "run_count": 209,
   "history": [
-    {
-      "ts": "20261128_024126",
-      "slug": "btc_11",
-      "style": "studio_book1_cia_desk",
-      "target": "book1",
-      "file": "pin_20261128_024126_btc_11.jpg"
-    },
     {
       "ts": "20261128_044127",
       "slug": "hu_13",
@@ -1400,6 +1393,13 @@
       "style": "behance_swiss_gallery",
       "target": "book2",
       "file": "pin_20261211_004307_hu_08.jpg"
+    },
+    {
+      "ts": "20261211_024450",
+      "slug": "btc_09",
+      "style": "behance_obsidian_monolith",
+      "target": "book1",
+      "file": "pin_20261211_024450_btc_09.jpg"
     }
   ]
 }
