@@ -1,13 +1,6 @@
 {
-  "run_count": 220,
+  "run_count": 221,
   "history": [
-    {
-      "ts": "20261128_224128",
-      "slug": "btc_21",
-      "style": "dark_academia_flatlay_quote",
-      "target": "bundle",
-      "file": "pin_20261128_224128_btc_21.jpg"
-    },
     {
       "ts": "20261128_234127",
       "slug": "hu_04",
@@ -1400,6 +1393,13 @@
       "style": "behance_editorial_dossier",
       "target": "book2",
       "file": "pin_20261211_214708_hu_20.jpg"
+    },
+    {
+      "ts": "20261211_224706",
+      "slug": "btc_21",
+      "style": "behance_cinema_poster",
+      "target": "book1",
+      "file": "pin_20261211_224706_btc_21.jpg"
     }
   ]
 }
