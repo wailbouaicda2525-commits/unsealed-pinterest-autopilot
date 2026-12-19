@@ -1,13 +1,6 @@
 {
-  "run_count": 330,
+  "run_count": 331,
   "history": [
-    {
-      "ts": "20261205_224341",
-      "slug": "btc_06",
-      "style": "behance_cinema_poster",
-      "target": "book1",
-      "file": "pin_20261205_224341_btc_06.jpg"
-    },
     {
       "ts": "20261205_234519",
       "slug": "hu_07",
@@ -1400,6 +1393,13 @@
       "style": "behance_editorial_dossier",
       "target": "book2",
       "file": "pin_20261219_044609_hu_05.jpg"
+    },
+    {
+      "ts": "20261219_064251",
+      "slug": "btc_06",
+      "style": "behance_cinema_poster",
+      "target": "book1",
+      "file": "pin_20261219_064251_btc_06.jpg"
     }
   ]
 }
